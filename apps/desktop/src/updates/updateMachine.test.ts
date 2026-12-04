@@ -7,6 +7,7 @@ import {
   reduceDesktopUpdateStateOnDownloadComplete,
   reduceDesktopUpdateStateOnDownloadFailure,
   reduceDesktopUpdateStateOnInstallFailure,
+  reduceDesktopUpdateStateOnDownloadProgress,
   reduceDesktopUpdateStateOnNoUpdate,
 } from "./updateMachine.ts";
 
@@ -77,8 +78,10 @@ describe("updateMachine", () => {
       },
       "1.1.0",
     );
+    const afterLateProgress = reduceDesktopUpdateStateOnDownloadProgress(downloaded, 90);
+    expect(afterLateProgress).toBe(downloaded);
     const failedInstall = reduceDesktopUpdateStateOnInstallFailure(
-      downloaded,
+      afterLateProgress,
       "backend shutdown timed out",
     );
 

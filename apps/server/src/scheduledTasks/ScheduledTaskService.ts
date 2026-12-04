@@ -1115,23 +1115,40 @@ export const layer = Layer.effect(
       task: ScheduledTask,
       now: DateTime.DateTime,
     ) {
-      const next = nextRunAt(task, now);
+      // The poll can wait on earlier tasks. Recheck the slot and compute from the
+      // current schedule in one writer transaction, so an intervening edit wins.
+      const skipped = yield* sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const current = yield* findTask(task.id);
+            if (
+              current === null ||
+              !current.enabled ||
+              current.createdAt !== task.createdAt ||
+              current.nextRunAt !== task.nextRunAt ||
+              current.lastRunStatus === "running" ||
+              current.schedule.type !== "fixed_time"
+            )
+              return null;
+            const next = nextRunAt(current, now);
+            yield* sql`UPDATE scheduled_tasks
+            SET next_run_at = ${next}, updated_at = ${iso(now)}
+            WHERE task_id = ${task.id}`;
+            return { next };
+          }),
+        )
+        .pipe(
+          Effect.mapError((cause) =>
+            taskError("Could not reschedule missed schedule task run.", { taskId: task.id, cause }),
+          ),
+        );
+      if (skipped === null) return;
+      yield* notifyChanged;
       yield* Effect.logInfo("Skipping missed schedule task run", {
         taskId: task.id,
         missedRunAt: task.nextRunAt,
-        rescheduledTo: next,
+        rescheduledTo: skipped.next,
       });
-      yield* sql`
-        UPDATE scheduled_tasks
-        SET next_run_at = ${next},
-            updated_at = ${iso(now)}
-        WHERE task_id = ${task.id}
-      `.pipe(
-        Effect.mapError((cause) =>
-          taskError("Could not reschedule missed schedule task run.", { taskId: task.id, cause }),
-        ),
-      );
-      yield* notifyChanged;
     });
 
     const runDueTasks = Effect.fn("ScheduledTaskService.runDueTasks")(function* () {

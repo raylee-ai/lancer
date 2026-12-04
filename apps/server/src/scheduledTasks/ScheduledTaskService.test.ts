@@ -268,83 +268,98 @@ it.effect(
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
-it.effect(
-  "treats a next_run_at corrupted before the dispatch re-read as not due instead of defecting the poll",
-  () =>
-    Effect.gen(function* () {
-      const sql = yield* SqlClient.SqlClient;
-      const now = "2026-09-09T12:00:00.000Z";
-      for (const row of [
-        { id: "run-a", next: now, status: "never" },
-        { id: "run-b-victim", next: now, status: "never" },
-        { id: "run-c", next: now, status: "never" },
-        { id: "run-d", next: now, status: "never" },
-      ]) {
-        yield* insertRow(sql, { ...row, enabled: 1 }, now);
-      }
-      yield* TestClock.setTime(Date.parse(now) + 1_000);
-      const dispatched = yield* Ref.make(0);
-      const lastDispatched = yield* Deferred.make<void>();
-      const releaseLast = yield* Deferred.make<void>();
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          yield* Layer.build(
-            Layer.provideMerge(
-              ScheduledTaskService.layer,
-              Layer.mergeAll(
-                ManagedPolicy.layerTest(),
-                Layer.mock(ThreadLaunchService.ThreadLaunchService)({
-                  launch: () =>
-                    Ref.updateAndGet(dispatched, (n) => n + 1).pipe(
-                      Effect.andThen((n) =>
-                        n === 1
-                          ? sql`UPDATE scheduled_tasks
+it.effect("preserves changes to both ordinary and missed tasks after the due snapshot", () =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const now = "2026-09-09T12:00:00.000Z";
+    const oldDue = "2026-09-09T11:40:00.000Z";
+    const postponed = "2026-09-11T12:00:00.000Z";
+    const fixed = '{"type":"fixed_time","timeOfDay":"09:00"}';
+    for (const row of [
+      { id: "run-a", next: oldDue, status: "never" },
+      { id: "run-b-missed-paused", next: oldDue, status: "never", scheduleJson: fixed },
+      { id: "run-b-missed-edited", next: oldDue, status: "never", scheduleJson: fixed },
+      { id: "run-b-missed-unchanged", next: oldDue, status: "never", scheduleJson: fixed },
+      { id: "run-b-victim", next: now, status: "never" },
+      { id: "run-c", next: now, status: "never" },
+      { id: "run-d", next: now, status: "never" },
+    ]) {
+      yield* insertRow(sql, { ...row, enabled: 1 }, now);
+    }
+    yield* TestClock.setTime(Date.parse(now) + 1_000);
+    const dispatched = yield* Ref.make(0);
+    const lastDispatched = yield* Deferred.make<void>();
+    const releaseLast = yield* Deferred.make<void>();
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        yield* Layer.build(
+          Layer.provideMerge(
+            ScheduledTaskService.layer,
+            Layer.mergeAll(
+              ManagedPolicy.layerTest(),
+              Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+                launch: () =>
+                  Ref.updateAndGet(dispatched, (n) => n + 1).pipe(
+                    Effect.andThen((n) =>
+                      n === 1
+                        ? sql`UPDATE scheduled_tasks
                                 SET next_run_at = ''
-                                WHERE task_id = 'run-b-victim'`.pipe(Effect.asVoid, Effect.orDie)
-                          : n === 3
-                            ? Deferred.succeed(lastDispatched, undefined).pipe(
-                                Effect.andThen(Deferred.await(releaseLast)),
-                              )
-                            : Effect.void,
-                      ),
-                      Effect.andThen(Effect.die(new Error("test launch failure"))),
+                                WHERE task_id = 'run-b-victim'`.pipe(
+                            Effect.andThen(sql`UPDATE scheduled_tasks SET enabled = 0, next_run_at = NULL
+                                WHERE task_id = 'run-b-missed-paused'`),
+                            Effect.andThen(sql`UPDATE scheduled_tasks SET next_run_at = ${postponed}
+                                WHERE task_id = 'run-b-missed-edited'`),
+                            Effect.asVoid,
+                            Effect.orDie,
+                          )
+                        : n === 3
+                          ? Deferred.succeed(lastDispatched, undefined).pipe(
+                              Effect.andThen(Deferred.await(releaseLast)),
+                            )
+                          : Effect.void,
                     ),
-                }),
-                Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
-                  namedProjectsRoot: "/projects",
-                  isScratchProject: () => Effect.succeed(false),
-                }),
-                Layer.mock(ThreadManagementService.ThreadManagementService)({}),
-                Layer.mock(SecretRequests.SecretRequests)({}),
-                NodeCrypto.layer,
-                Scheduler.layer,
-              ),
+                    Effect.andThen(Effect.die(new Error("test launch failure"))),
+                  ),
+              }),
+              Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+                namedProjectsRoot: "/projects",
+                isScratchProject: () => Effect.succeed(false),
+              }),
+              Layer.mock(ThreadManagementService.ThreadManagementService)({}),
+              Layer.mock(SecretRequests.SecretRequests)({}),
+              NodeCrypto.layer,
+              Scheduler.layer,
             ),
-          );
-          yield* TestClock.adjust("6 seconds");
-          yield* Deferred.await(lastDispatched);
-          assert.equal(yield* Ref.get(dispatched), 3);
-          const rows = yield* sql<{
-            task_id: string;
-            last_run_status: string;
-            next_run_at: string | null;
-            run_count: number;
-          }>`SELECT task_id, last_run_status, next_run_at, run_count
+          ),
+        );
+        yield* TestClock.adjust("6 seconds");
+        yield* Deferred.await(lastDispatched);
+        assert.equal(yield* Ref.get(dispatched), 3);
+        const rows = yield* sql<{
+          task_id: string;
+          last_run_status: string;
+          next_run_at: string | null;
+          run_count: number;
+        }>`SELECT task_id, last_run_status, next_run_at, run_count
              FROM scheduled_tasks ORDER BY task_id`;
-          const byId = new Map(rows.map((row) => [row.task_id, row]));
-          const victim = byId.get("run-b-victim");
-          assert.equal(victim?.last_run_status, "never");
-          assert.equal(victim?.run_count, 0);
-          assert.equal(victim?.next_run_at, "");
-          for (const id of ["run-a", "run-c"]) {
-            const row = byId.get(id);
-            assert.equal(row?.last_run_status, "failed");
-            assert.equal(row?.run_count, 1);
-          }
-          yield* Deferred.succeed(releaseLast, undefined);
-        }),
-      );
-    }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
+        const byId = new Map(rows.map((row) => [row.task_id, row]));
+        const victim = byId.get("run-b-victim");
+        assert.equal(victim?.last_run_status, "never");
+        assert.equal(victim?.run_count, 0);
+        assert.equal(victim?.next_run_at, "");
+        assert.isNull(byId.get("run-b-missed-paused")?.next_run_at);
+        assert.equal(byId.get("run-b-missed-edited")?.next_run_at, postponed);
+        const rescheduled = byId.get("run-b-missed-unchanged")?.next_run_at;
+        assert.isTrue(typeof rescheduled === "string" && rescheduled > now);
+        for (const id of ["run-a", "run-c"]) {
+          const row = byId.get(id);
+          assert.equal(row?.last_run_status, "failed");
+          assert.equal(row?.run_count, 1);
+        }
+        yield* Deferred.succeed(releaseLast, undefined);
+      }),
+    );
+  }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
 it.effect("thread cleanup notifies subscribers and a finishing run cannot recreate the task", () =>

@@ -173,6 +173,8 @@ export function reduceDesktopUpdateStateOnDownloadProgress(
   state: DesktopUpdateState,
   percent: number,
 ): DesktopUpdateState {
+  // Progress is unversioned; a completed installer remains ready until a new offer replaces it.
+  if (state.downloadedVersion !== null) return state;
   return {
     ...state,
     status: "downloading",
