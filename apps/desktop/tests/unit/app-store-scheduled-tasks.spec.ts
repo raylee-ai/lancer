@@ -292,11 +292,19 @@ test("a run that fails after the task was completed keeps it completed", async (
   const owner = createScheduledTaskOwner(host);
   const firing = owner.fireDueScheduledTasks(new Date("2026-09-21T12:00:01.000Z"));
   await started;
-  await owner.updateScheduledTask("task-1", { status: "completed" });
+  await owner.updateScheduledTask("task-1", { status: "completed", instruction: "Future task" });
+  const createdAt = new Date().toISOString();
+  host.transcripts.set(`${workspaceId}:${sessionId}`, [
+    { id: "sent", kind: "message", role: "user", text: "Say ping", createdAt },
+    { id: "other", kind: "message", role: "user", text: "Future task", createdAt },
+  ]);
   failRun?.();
   await firing;
   expect(host.tasks[0]?.status).toBe("completed");
   expect(host.tasks[0]?.runs.map((run) => run.outcome)).toEqual(["failed"]);
+  expect(host.tasks[0]?.instruction).toBe("Future task");
+  expect(host.tasks[0]?.runs[0]?.instruction).toBe("Say ping");
+  expect(host.tasks[0]?.runs[0]?.userMessageId).toBe("sent");
   expect(host.tasks[0]?.lastError).toMatch(/send failed/);
 });
 

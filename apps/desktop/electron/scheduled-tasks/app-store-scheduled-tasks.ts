@@ -639,7 +639,15 @@ async function deliverClaimedRun(
       const stillClaimed = current.lastRunAt === claimedAt;
       const now = new Date(claimedAt);
       if ("error" in outcome) {
-        const failed = failedRunTask(store, current, sessionRef, firedAt, now, outcome.error);
+        const failed = failedRunTask(
+          store,
+          current,
+          sessionRef,
+          firedAt,
+          now,
+          outcome.error,
+          task.instruction,
+        );
         // A run that never started gives its claim back, as if it had not fired. If the
         // task was rescheduled, paused or completed meanwhile, keep that and only record the
         // failure.
@@ -686,10 +694,11 @@ function failedRunTask(
   firedAt: string,
   now: Date,
   error: unknown,
+  firedInstruction = task.instruction,
 ): ScheduledTaskRecord {
   const message = error instanceof Error ? error.message : String(error);
   const failedMessageId = sessionRef
-    ? lastUserMessageId(store.transcriptFor(sessionRef), task.instruction, firedAt)
+    ? lastUserMessageId(store.transcriptFor(sessionRef), firedInstruction, firedAt)
     : undefined;
   const failedRun: ScheduledTaskRun | undefined = sessionRef
     ? {
@@ -697,7 +706,7 @@ function failedRunTask(
         sessionId: sessionRef.sessionId,
         workspaceId: sessionRef.workspaceId,
         firedAt,
-        instruction: task.instruction,
+        instruction: firedInstruction,
         ...(failedMessageId ? { userMessageId: failedMessageId } : {}),
         outcome: "failed",
         error: message,
