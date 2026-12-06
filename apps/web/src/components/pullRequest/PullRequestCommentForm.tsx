@@ -4,6 +4,8 @@ import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@lanc
 import { SendIcon } from "lucide-react";
 import { useEffect, useState, type RefObject } from "react";
 
+import { useDomainI18n } from "~/i18n";
+import { p2Pr2Messages } from "~/i18n/domains/p2_pr_2";
 import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 
@@ -42,6 +44,7 @@ export function PullRequestCommentForm({
   onCommented: () => void;
   onClose: () => void;
 }) {
+  const { t } = useDomainI18n(p2Pr2Messages);
   const [body, setBody] = useState("");
   const [submitting, setSubmitting] = useState<"comment" | "close" | "reopen" | null>(null);
   const locked = submitting !== null || actionPending;
@@ -96,7 +99,7 @@ export function PullRequestCommentForm({
     });
     if (result._tag === "Failure") {
       setSubmitting(null);
-      toastManager.add({ type: "error", title: "Could not post the comment" });
+      toastManager.add({ type: "error", title: t("commentForm.postFailed") });
       return;
     }
     setBody("");
@@ -119,8 +122,10 @@ export function PullRequestCommentForm({
         readOnly={speech.freezesEditor}
         value={body}
         rows={3}
-        placeholder="Leave a comment"
-        aria-label={`Comment on this ${sourceControlClients.get(detail.provider).changeRequest.singular}`}
+        placeholder={t("commentForm.placeholder")}
+        aria-label={t("commentForm.ariaLabel", {
+          term: sourceControlClients.get(detail.provider).changeRequest.singular,
+        })}
         onValueChange={setBody}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229) return;
@@ -158,20 +163,20 @@ export function PullRequestCommentForm({
               // The longest label holds the width, so the confirming click lands on the button.
               <span className="inline-grid">
                 <span aria-hidden className="invisible col-start-1 row-start-1">
-                  Close with comment
+                  {t("commentForm.closeWithComment")}
                 </span>
                 <span className="col-start-1 row-start-1">
                   {submitting === "close"
-                    ? "Closing..."
+                    ? t("commentForm.closing")
                     : inlineConfirm.isArmed("close")
-                      ? "Confirm close?"
-                      : "Close with comment"}
+                      ? t("commentForm.confirmClose")
+                      : t("commentForm.closeWithComment")}
                 </span>
               </span>
             ) : submitting === "reopen" ? (
-              "Reopening..."
+              t("commentForm.reopening")
             ) : (
-              "Reopen with comment"
+              t("commentForm.reopenWithComment")
             )}
           </Button>
         )}
@@ -182,7 +187,7 @@ export function PullRequestCommentForm({
           onClick={() => submitAfterDictation("comment")}
         >
           <SendIcon className="size-3.5" />
-          {submitting === "comment" ? "Posting..." : "Comment"}
+          {submitting === "comment" ? t("commentForm.posting") : t("commentForm.comment")}
         </Button>
       </div>
     </div>

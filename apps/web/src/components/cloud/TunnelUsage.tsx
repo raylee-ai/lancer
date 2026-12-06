@@ -2,6 +2,8 @@ import { T3CHAT_PLAN_TUNNEL_LIMITS } from "@lancer/contracts/relay";
 import { TriangleAlertIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
+import { translateMessage, useDomainI18n } from "~/i18n";
+import { p2CloudGuestMessages } from "~/i18n/domains/p2_cloud_guest";
 import type { ManagedTunnelUpgrade } from "../../cloud/managedRelayState";
 import { cn } from "../../lib/utils";
 import { Alert, AlertAction, AlertDescription, AlertTitle } from "../ui/alert";
@@ -16,11 +18,11 @@ export function tunnelUpgradeCopy(upgrade: Exclude<ManagedTunnelUpgrade, null>):
   const { pro, premier } = T3CHAT_PLAN_TUNNEL_LIMITS;
   switch (upgrade) {
     case "link":
-      return `Link T3 Chat Pro for up to ${pro} tunnels, or Premier for up to ${premier}.`;
+      return translateMessage(p2CloudGuestMessages, "tunnelUsage.upgradeLink", { pro, premier });
     case "pro":
-      return `Upgrade to T3 Chat Pro for up to ${pro} tunnels, or Premier for up to ${premier}.`;
+      return translateMessage(p2CloudGuestMessages, "tunnelUsage.upgradePro", { pro, premier });
     case "premier":
-      return `Upgrade to T3 Chat Premier for up to ${premier} tunnels.`;
+      return translateMessage(p2CloudGuestMessages, "tunnelUsage.upgradePremier", { premier });
   }
 }
 
@@ -36,19 +38,20 @@ export function TunnelUsageMeter({
   readonly action?: ReactNode;
   readonly className?: string;
 }) {
+  const { t } = useDomainI18n(p2CloudGuestMessages);
   const full = used >= limit;
   const fill = full ? "bg-warning" : "bg-foreground/72";
   return (
     <div className={cn("flex max-w-sm flex-col gap-1.5", className)}>
       <div className="flex items-baseline justify-between gap-3 text-xs">
         <span className={cn("tabular-nums", full ? "text-warning-foreground" : "text-foreground")}>
-          {used} of {limit} tunnels in use
+          {t("tunnelUsage.inUse", { used, limit })}
         </span>
         {action}
       </div>
       <div
         role="meter"
-        aria-label="T3 Connect tunnels in use"
+        aria-label={t("tunnelUsage.meterAria")}
         aria-valuemin={0}
         aria-valuemax={limit}
         aria-valuenow={used}
@@ -84,33 +87,34 @@ export function TunnelLimitAlert({
   readonly onLinkT3Chat: (() => void) | null;
   readonly onManageTunnels: (() => void) | null;
 }) {
+  const { t } = useDomainI18n(p2CloudGuestMessages);
   const action =
     upgrade === "link" && onLinkT3Chat ? (
       <Button size="sm" onClick={onLinkT3Chat}>
-        Link T3 Chat
+        {t("t3Chat.linkAction")}
       </Button>
     ) : upgrade === "pro" || upgrade === "premier" ? (
       <Button
         size="sm"
         render={<a href={T3CHAT_SUBSCRIPTION_URL} target="_blank" rel="noopener noreferrer" />}
       >
-        Upgrade on T3 Chat
+        {t("t3Chat.upgradeLink")}
       </Button>
     ) : onManageTunnels ? (
       <Button size="sm" variant="outline" onClick={onManageTunnels}>
-        Manage tunnels
+        {t("tunnelUsage.manageTunnels")}
       </Button>
     ) : null;
   return (
     <Alert variant="warning">
       <TriangleAlertIcon />
-      <AlertTitle>You&apos;re out of tunnels (they cost us money).</AlertTitle>
+      <AlertTitle>{t("tunnelUsage.limitTitle")}</AlertTitle>
       <AlertDescription>
         {upgrade === "link"
-          ? "Switch to Tailscale or get more tunnels by linking your T3 Chat sub (sorry!)"
+          ? t("tunnelUsage.limitLink")
           : upgrade
-            ? "Switch to Tailscale or get more tunnels by upgrading your T3 Chat sub (sorry!)"
-            : "Switch to Tailscale or deregister an environment you no longer use (sorry!)"}
+            ? t("tunnelUsage.limitUpgrade")
+            : t("tunnelUsage.limitDeregister")}
       </AlertDescription>
       {action ? <AlertAction>{action}</AlertAction> : null}
     </Alert>

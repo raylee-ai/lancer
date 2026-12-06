@@ -5,30 +5,31 @@ import { RotateCcwIcon, SettingsIcon, XIcon } from "lucide-react";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { VoiceInputPill } from "./VoiceInputPill";
+import { useDomainI18n } from "../../i18n";
+import { p2ChatExt1Messages } from "../../i18n/domains/p2_chat_ext_1";
 
-const VOICE_ERROR_LABELS: Record<string, string> = {
-  [MICROPHONE_PERMISSION_ERROR]: "Microphone access needed",
-  "Microphone access is required for voice input.": "Microphone access needed",
-  "This draft is no longer available.": "Draft unavailable",
-  "Another voice recording is already active.": "Another recording active",
-  "Voice transcription is not available.": "Voice input unavailable",
-  "Voice transcription is still finishing. Try again shortly.": "Transcription still busy",
-  "Voice transcription is not available for this language.": "Language unsupported",
-  "Could not prepare voice transcription.": "Couldn’t prepare dictation",
-  "Could not start voice recording.": "Couldn’t start recording",
-  "Voice recording was interrupted.": "Recording interrupted",
-  "Could not finish voice recording.": "Couldn’t finish recording",
-  "Could not transcribe this recording.": "Transcription failed",
-  "Voice transcription on this environment failed.": "Transcription failed",
-  "The draft changed while voice input was running. The transcript was not added.": "Draft changed",
-  "No speech was detected.": "No speech detected",
-  "Microphone processing failed.": "Microphone processing failed",
-  "The microphone disconnected.": "Microphone disconnected",
+type VoiceErrorKey = keyof typeof p2ChatExt1Messages;
+
+const VOICE_ERROR_LABEL_KEYS: Record<string, VoiceErrorKey> = {
+  [MICROPHONE_PERMISSION_ERROR]: "voiceError.microphoneAccessNeeded",
+  "Microphone access is required for voice input.": "voiceError.microphoneAccessNeeded",
+  "This draft is no longer available.": "voiceError.draftUnavailable",
+  "Another voice recording is already active.": "voiceError.anotherRecordingActive",
+  "Voice transcription is not available.": "voiceError.voiceInputUnavailable",
+  "Voice transcription is still finishing. Try again shortly.": "voiceError.transcriptionStillBusy",
+  "Voice transcription is not available for this language.": "voiceError.languageUnsupported",
+  "Could not prepare voice transcription.": "voiceError.couldNotPrepareDictation",
+  "Could not start voice recording.": "voiceError.couldNotStartRecording",
+  "Voice recording was interrupted.": "voiceError.recordingInterrupted",
+  "Could not finish voice recording.": "voiceError.couldNotFinishRecording",
+  "Could not transcribe this recording.": "voiceError.transcriptionFailed",
+  "Voice transcription on this environment failed.": "voiceError.transcriptionFailed",
+  "The draft changed while voice input was running. The transcript was not added.":
+    "voiceError.draftChanged",
+  "No speech was detected.": "voiceError.noSpeechDetected",
+  "Microphone processing failed.": "voiceError.microphoneProcessingFailed",
+  "The microphone disconnected.": "voiceError.microphoneDisconnected",
 };
-
-function voiceErrorLabel(error: string | null): string {
-  return (error && VOICE_ERROR_LABELS[error]) || "Voice input failed";
-}
 
 export function VoiceInputErrorPill(props: {
   error: string | null;
@@ -38,14 +39,19 @@ export function VoiceInputErrorPill(props: {
   onRetry(): void;
   onDismiss(): void;
 }) {
+  const { t } = useDomainI18n(p2ChatExt1Messages);
   const navigate = useNavigate();
   const openSettings = props.errorAction === "settings";
   const actionLabel = openSettings
-    ? "Open voice settings"
+    ? t("voiceError.openVoiceSettings")
     : props.error === "Could not transcribe this recording." ||
         props.error === "Voice transcription on this environment failed."
-      ? "Retry transcription"
-      : "Record again";
+      ? t("voiceError.retryTranscription")
+      : t("voiceError.recordAgain");
+  const labelKey = (props.error && VOICE_ERROR_LABEL_KEYS[props.error]) || "voiceError.failed";
+  const errorLabel = t(labelKey);
+  const fallbackError = t("voiceError.failed");
+  const dismissLabel = t("voiceError.dismissError");
   return (
     <VoiceInputPill>
       <Tooltip>
@@ -55,7 +61,7 @@ export function VoiceInputErrorPill(props: {
               type="button"
               size="icon-sm-pill"
               variant="ghost"
-              aria-label="Dismiss voice input error"
+              aria-label={dismissLabel}
               onPointerDown={(event) => event.preventDefault()}
               onClick={props.onDismiss}
             >
@@ -64,7 +70,7 @@ export function VoiceInputErrorPill(props: {
           }
         />
         <TooltipPopup side="top">
-          Dismiss voice input error
+          {dismissLabel}
           {props.cancelShortcutLabel ? ` (${props.cancelShortcutLabel})` : ""}
         </TooltipPopup>
       </Tooltip>
@@ -74,14 +80,14 @@ export function VoiceInputErrorPill(props: {
             <span
               tabIndex={0}
               role="status"
-              aria-label={props.error ?? "Voice input failed"}
+              aria-label={props.error ?? fallbackError}
               className="min-w-0 flex-1 truncate text-sm text-destructive"
             />
           }
         >
-          {voiceErrorLabel(props.error)}
+          {errorLabel}
         </TooltipTrigger>
-        <TooltipPopup side="top">{props.error ?? "Voice input failed"}</TooltipPopup>
+        <TooltipPopup side="top">{props.error ?? fallbackError}</TooltipPopup>
       </Tooltip>
       {props.errorAction ? (
         <Tooltip>

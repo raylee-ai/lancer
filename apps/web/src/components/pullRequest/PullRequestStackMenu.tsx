@@ -8,6 +8,8 @@ import type {
 import { squashAtomCommandFailure } from "@lancer/client-runtime/state/runtime";
 import { RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
 import { useState } from "react";
+import { useDomainI18n } from "~/i18n";
+import { p2Pr2Messages } from "~/i18n/domains/p2_pr_2";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { Button } from "../ui/button";
@@ -58,6 +60,7 @@ export function PullRequestStackMenu({
   onSelect?: ((reference: PullRequestRef) => void) | undefined;
   onActed: () => void;
 }) {
+  const { t } = useDomainI18n(p2Pr2Messages);
   const [open, setOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<"merge" | "update-branch" | null>(null);
   const [pending, setPending] = useState(false);
@@ -99,7 +102,7 @@ export function PullRequestStackMenu({
     setConfirmation(null);
     const toastId = toastManager.add({
       type: "loading",
-      title: action === "merge" ? "Merging stack..." : "Rebasing stack...",
+      title: action === "merge" ? t("stack.merging") : t("stack.rebasing"),
     });
     const result = await runAction({
       environmentId,
@@ -117,22 +120,18 @@ export function PullRequestStackMenu({
     if (result._tag === "Failure") {
       toastManager.update(toastId, {
         type: "error",
-        title: action === "merge" ? "Could not merge the stack" : "Could not rebase the stack",
+        title: action === "merge" ? t("stack.mergeFailed") : t("stack.rebaseFailed"),
         description: readableFailure(
           squashAtomCommandFailure(result),
-          action === "merge"
-            ? "The host refused the merge. Check that you have write access, that the checks it requires have passed, and that the branch is not conflicting."
-            : "The host refused the rebase. A rebase stops at the first commit that does not apply cleanly.",
+          action === "merge" ? t("stack.mergeFailedFallback") : t("stack.rebaseFailedFallback"),
         ),
       });
     } else {
       toastManager.update(toastId, {
         type: "success",
-        title: action === "merge" ? "Stack merge request completed" : "Stack rebased",
+        title: action === "merge" ? t("stack.mergeCompleted") : t("stack.rebased"),
         description:
-          action === "merge"
-            ? `${hostLabel} merged the stack or added it to its merge queue.`
-            : undefined,
+          action === "merge" ? t("stack.mergeCompletedDescription", { hostLabel }) : undefined,
       });
     }
   };
@@ -148,7 +147,11 @@ export function PullRequestStackMenu({
                   <Button
                     variant="ghost"
                     size="xs"
-                    aria-label={`Stack ${stack.number}, layer ${position} of ${stack.layers.length}`}
+                    aria-label={t("stack.triggerAriaLabel", {
+                      number: stack.number,
+                      position,
+                      total: stack.layers.length,
+                    })}
                   />
                 }
               >
@@ -159,14 +162,18 @@ export function PullRequestStackMenu({
             }
           />
           <TooltipPopup>
-            View stack #{stack.number}, layer {position} of {stack.layers.length}
+            {t("stack.triggerTooltip", {
+              number: stack.number,
+              position,
+              total: stack.layers.length,
+            })}
             {notice ? ` · ${notice}` : null}
           </TooltipPopup>
         </Tooltip>
         <MenuPopup align="start">
           <MenuGroup>
             <PullRequestStackHeader number={stack.number} notice={notice} stale={!!onRetry} />
-            {onRetry ? <MenuItem onClick={onRetry}>Retry stack refresh</MenuItem> : null}
+            {onRetry ? <MenuItem onClick={onRetry}>{t("stack.retryRefresh")}</MenuItem> : null}
             <PullRequestStackLayers
               stack={stack}
               reference={reference}
@@ -187,7 +194,7 @@ export function PullRequestStackMenu({
               {canMerge ? (
                 <MenuItem disabled={mergeDisabled} onClick={() => setConfirmation("merge")}>
                   <PullRequestGlyph.merged aria-hidden />
-                  Merge stack ({mergeLayers.length})
+                  {t("stack.mergeStackCount", { count: mergeLayers.length })}
                 </MenuItem>
               ) : null}
               {canRebase ? (
@@ -196,12 +203,12 @@ export function PullRequestStackMenu({
                   onClick={() => setConfirmation("update-branch")}
                 >
                   <RefreshCwIcon aria-hidden />
-                  Rebase stack
+                  {t("stack.rebaseStack")}
                 </MenuItem>
               ) : null}
               {mergeHasClosed || mergeLayers.some((layer) => layer.isDraft) ? (
                 <p className="px-2 py-1 text-xs text-muted-foreground">
-                  Every layer being merged must be open and ready for review.
+                  {t("stack.mergeBlockedHint")}
                 </p>
               ) : null}
             </>
@@ -222,7 +229,7 @@ export function PullRequestStackMenu({
                   onClick={mergeDisabled ? undefined : () => setConfirmation("merge")}
                 >
                   <PullRequestGlyph.merged aria-hidden className="size-3.5" />
-                  Merge stack
+                  {t("stack.mergeStack")}
                 </Button>
               </span>
             }
@@ -230,7 +237,12 @@ export function PullRequestStackMenu({
           <TooltipPopup>
             {stale
               ? notice
-              : `Merge stack through #${reference.number} into ${stack.base} (${mergeLayers.length} ${mergeLayers.length === 1 ? terminology.singular : terminology.plural})`}
+              : t("stack.mergeTooltip", {
+                  number: reference.number,
+                  base: stack.base,
+                  count: mergeLayers.length,
+                  term: mergeLayers.length === 1 ? terminology.singular : terminology.plural,
+                })}
           </TooltipPopup>
         </Tooltip>
       ) : null}
@@ -244,13 +256,24 @@ export function PullRequestStackMenu({
           <DialogHeader>
             <DialogTitle>
               {confirmation === "merge"
-                ? `Merge ${mergeLayers.length} ${mergeLayers.length === 1 ? terminology.singular : terminology.plural}?`
-                : `Rebase ${unmerged.length} ${unmerged.length === 1 ? terminology.singular : terminology.plural}?`}
+                ? t("stack.confirmMergeTitle", {
+                    count: mergeLayers.length,
+                    term: mergeLayers.length === 1 ? terminology.singular : terminology.plural,
+                  })
+                : t("stack.confirmRebaseTitle", {
+                    count: unmerged.length,
+                    term: unmerged.length === 1 ? terminology.singular : terminology.plural,
+                  })}
             </DialogTitle>
             <DialogDescription>
               {confirmation === "merge"
-                ? `Merge #${reference.number} and its unmerged layers below into ${stack.base} using ${mergeMethod}. ${hostLabel} checks their rules before merging or queueing them and rebases the remaining stack after merging.`
-                : `Rebase the remote branches from bottom to top onto ${stack.base}. This rewrites branch history and may restart checks. If a layer fails, earlier updates remain.`}
+                ? t("stack.confirmMergeDescription", {
+                    number: reference.number,
+                    base: stack.base,
+                    mergeMethod,
+                    hostLabel,
+                  })
+                : t("stack.confirmRebaseDescription", { base: stack.base })}
             </DialogDescription>
           </DialogHeader>
           <DialogPanel>
@@ -267,10 +290,10 @@ export function PullRequestStackMenu({
           </DialogPanel>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmation(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button onClick={() => void run()}>
-              {confirmation === "merge" ? "Merge stack" : "Rebase stack"}
+              {confirmation === "merge" ? t("stack.mergeStack") : t("stack.rebaseStack")}
             </Button>
           </DialogFooter>
         </DialogPopup>

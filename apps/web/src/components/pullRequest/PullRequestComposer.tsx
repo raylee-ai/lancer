@@ -6,6 +6,8 @@ import type { EnvironmentId, PullRequestDetailView, PullRequestRef } from "@lanc
 import { MessageSquareIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { useDomainI18n } from "~/i18n";
+import { p2Pr1Messages } from "~/i18n/domains/p2_pr_1";
 import { Button } from "../ui/button";
 import { Popover, PopoverClose, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -40,6 +42,7 @@ export function PullRequestComposer({
   onReviewSubmitted: () => void;
   openReviewRequest?: number | undefined;
 }) {
+  const { t } = useDomainI18n(p2Pr1Messages);
   const term = sourceControlClients.get(detail.provider).changeRequest.singular;
   const [open, setOpen] = useState(false);
   const [reviewPending, setReviewPending] = useState(false);
@@ -81,10 +84,15 @@ export function PullRequestComposer({
         render={<Button size="icon" variant="glass" />}
         aria-label={
           pendingComments.length > 0
-            ? `Review ${term}, ${pendingComments.length} ${pendingComments.length === 1 ? "comment" : "comments"} pending`
+            ? t(
+                pendingComments.length === 1
+                  ? "composer.reviewPendingOne"
+                  : "composer.reviewPendingMany",
+                { term, count: pendingComments.length },
+              )
             : reviewStarted || !canComment
-              ? `Review ${term}`
-              : `Comment on ${term}`
+              ? t("composer.reviewTerm", { term })
+              : t("composer.commentOnTerm", { term })
         }
       >
         <MessageSquareIcon className="size-4" />
@@ -104,12 +112,12 @@ export function PullRequestComposer({
         sideOffset={8}
         width="lg"
         initialFocus={mode === "review" ? reviewRef : commentRef}
-        aria-label={`${capitalizeTerm(term)} composer`}
+        aria-label={t("composer.termComposer", { term: capitalizeTerm(term) })}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
           {canComment && verdicts.length > 0 ? (
             <ToggleGroup
-              aria-label="Composer mode"
+              aria-label={t("composer.modeAria")}
               variant="segmented"
               value={[mode]}
               onValueChange={(next) => {
@@ -117,14 +125,18 @@ export function PullRequestComposer({
                 if (value === "comment" || value === "review") setRequestedMode(value);
               }}
             >
-              <Toggle value="comment">Comment</Toggle>
+              <Toggle value="comment">{t("composer.comment")}</Toggle>
               <Toggle value="review">
-                {pendingComments.length > 0 ? `Review (${pendingComments.length})` : "Review"}
+                {pendingComments.length > 0
+                  ? t("composer.reviewWithCount", { count: pendingComments.length })
+                  : t("composer.review")}
               </Toggle>
             </ToggleGroup>
           ) : (
             <PopoverTitle>
-              {mode === "review" ? `Review ${term}` : `Comment on ${term}`}
+              {mode === "review"
+                ? t("composer.reviewTerm", { term })
+                : t("composer.commentOnTerm", { term })}
             </PopoverTitle>
           )}
           <div className="flex items-center gap-1">
@@ -132,8 +144,8 @@ export function PullRequestComposer({
               <Button
                 size="icon-xs"
                 variant="ghost"
-                aria-label="Discard pending line comments"
-                title="Discard pending line comments"
+                aria-label={t("composer.discardPendingLineComments")}
+                title={t("composer.discardPendingLineComments")}
                 disabled={reviewPending}
                 onClick={() => clearComments(reviewKey)}
               >
@@ -142,7 +154,7 @@ export function PullRequestComposer({
             ) : null}
             <PopoverClose
               render={<Button size="icon-xs" variant="ghost" />}
-              aria-label="Close composer"
+              aria-label={t("composer.closeComposer")}
             >
               <XIcon className="size-3.5" />
             </PopoverClose>

@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { usesChatGptSharing } from "@lancer/shared/usageLimits";
 import { useState } from "react";
+import { useDomainI18n } from "~/i18n";
+import { p2Settings6Messages } from "~/i18n/domains/p2_settings_6";
 import { environmentPresentations } from "../../state/presentation";
 import { OpenAI } from "../Icons";
 import { Button } from "../ui/button";
@@ -27,6 +29,7 @@ function readAcknowledgedProfiles(): string[] {
 }
 
 export function ChatGptWelcomeCoordinator() {
+  const { t } = useDomainI18n(p2Settings6Messages);
   const presentations = useAtomValue(environmentPresentations.presentationsAtom);
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const [acknowledged, setAcknowledged] = useState(readAcknowledgedProfiles);
@@ -64,18 +67,18 @@ export function ChatGptWelcomeCoordinator() {
       <DialogPopup>
         <DialogHeader>
           <OpenAI className="mb-2 size-8" aria-hidden="true" />
-          <DialogTitle>Your ChatGPT plan is connected</DialogTitle>
-          <DialogDescription>
-            Eligible usage in Lancer uses your ChatGPT plan. Manage your shared usage and any credit
-            settings in ChatGPT.
-          </DialogDescription>
+          <DialogTitle>{t("chatGptWelcome.title")}</DialogTitle>
+          <DialogDescription>{t("chatGptWelcome.description")}</DialogDescription>
           <p className="text-xs text-muted-foreground">
-            {next?.providerName} on {next?.environmentLabel}
+            {t("chatGptWelcome.providerOnEnvironment", {
+              providerName: next?.providerName ?? "",
+              environmentLabel: next?.environmentLabel ?? "",
+            })}
           </p>
         </DialogHeader>
         <DialogFooter>
           <ChatGptUsageButton />
-          <Button onClick={dismiss}>Continue</Button>
+          <Button onClick={dismiss}>{t("chatGptWelcome.continue")}</Button>
         </DialogFooter>
       </DialogPopup>
     </Dialog>

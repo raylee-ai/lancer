@@ -18,6 +18,8 @@ import { useNavigate } from "@tanstack/react-router";
 import { MessageSquareIcon } from "lucide-react";
 import { useState } from "react";
 
+import { useDomainI18n } from "../i18n";
+import { commandPaletteMessages } from "../i18n/domains/commandPalette";
 import {
   applyProviderInstanceSettings,
   deriveProviderInstanceEntries,
@@ -97,6 +99,7 @@ export function useCommandPaletteThreadItems(input: {
   readonly activeThread: { readonly environmentId: EnvironmentId; readonly id: ThreadId } | null;
   readonly threadSearchQuery: string;
 }) {
+  const { t } = useDomainI18n(commandPaletteMessages);
   const { activeThread, threadSearchQuery } = input;
   const navigate = useNavigate();
   const threads = useVisibleThreadShells();
@@ -142,7 +145,7 @@ export function useCommandPaletteThreadItems(input: {
           project={projectByKey.get(`${thread.environmentId}:${thread.projectId}`) ?? null}
           projectTitle={projectTitle ?? null}
           environmentLabel={
-            projectEnvironmentLocationById.get(thread.environmentId)?.label ?? "Remote"
+            projectEnvironmentLocationById.get(thread.environmentId)?.label ?? t("common.remote")
           }
           branch={thread.branch}
           worktreePath={thread.worktreePath}

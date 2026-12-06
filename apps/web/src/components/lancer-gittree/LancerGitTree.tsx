@@ -1,6 +1,8 @@
 /* oxlint-disable shadcn/no-unknown-classes -- Retained Lancer graph uses its scoped gittree.css and semantic lane colors. */
 import type { ScopedThreadRef } from "@lancer/contracts";
 import { useState } from "react";
+import { useDomainI18n } from "~/i18n";
+import { workspaceMessages } from "~/i18n/domains/workspace";
 import {
   useQuietThreadProjection,
   useThreadShell,
@@ -26,13 +28,14 @@ export default function LancerGitTree({
   readonly onOpenFile: (relativePath: string) => void;
   readonly onShowSource: (source: GitTreeSource) => boolean;
 }) {
+  const { t } = useDomainI18n(workspaceMessages);
   const rows = useThreadVisibleTurnItems(threadRef);
   const shell = useThreadShell(threadRef);
   const connection = useThreadStatus(threadRef);
   const detail = useQuietThreadProjection(threadRef);
   const data = projectGitTree(
     rows,
-    shell?.title ?? "Current thread",
+    shell?.title ?? t("gittree.currentThread"),
     detail?.projection.nodes,
     shell?.runtime?.status === "idle" ? shell?.latestRun?.status : shell?.runtime?.status,
     { workspaceRoot, repositoryRoot },
@@ -69,33 +72,40 @@ export default function LancerGitTree({
   const singleLane = data.lanes.length === 1 ? data.lanes[0] : undefined;
   return (
     <ProcessDataContext value={data}>
-      <section className="lancer-gittree" aria-label="GitTree task trajectory">
+      <section className="lancer-gittree" aria-label={t("gittree.ariaLabel")}>
         <div className="lancer-tree-toolbar flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <h2 className="truncate text-sm font-semibold">{singleLane?.name ?? "Task history"}</h2>
+            <h2 className="truncate text-sm font-semibold">
+              {singleLane?.name ?? t("gittree.taskHistory")}
+            </h2>
             {singleLane ? (
               <p className="mt-1 text-xs text-muted-foreground">
-                {data.events.length} {data.events.length === 1 ? "event" : "events"} ·{" "}
-                {singleLane.statusLabel}
+                {t(
+                  data.events.length === 1
+                    ? "gittree.eventCountSingular"
+                    : "gittree.eventCountPlural",
+                  { count: data.events.length },
+                )}{" "}
+                · {singleLane.statusLabel}
               </p>
             ) : null}
           </div>
           {data.lanes.length > 1 ? (
             <button type="button" onClick={() => setLane("all")}>
-              All lanes
+              {t("gittree.allLanes")}
             </button>
           ) : null}
           <button type="button" aria-pressed={overview} onClick={() => setOverview(!overview)}>
-            Overview
+            {t("gittree.overview")}
           </button>
         </div>
         {connection !== "live" ? (
           <p className="p-2 text-muted-foreground">
-            {connection === "cached" ? "Offline cache" : "Syncing task history"}
+            {connection === "cached" ? t("gittree.offlineCache") : t("gittree.syncingTaskHistory")}
           </p>
         ) : null}
         {data.events.length === 0 ? (
-          <p className="p-4 text-muted-foreground">No events in this thread yet.</p>
+          <p className="p-4 text-muted-foreground">{t("gittree.noEvents")}</p>
         ) : null}
         <div className="process-tree-scroll">
           <div
@@ -114,12 +124,12 @@ export default function LancerGitTree({
             <p>{event.summary}</p>
             <p>{event.evidenceTimestamp}</p>
             {event.filePaths && event.filePaths.length > 0 ? (
-              <ul className="lancer-tree-files" aria-label="Event files">
+              <ul className="lancer-tree-files" aria-label={t("gittree.eventFiles")}>
                 {event.filePaths.map((path) => (
                   <li key={path}>
                     <button
                       type="button"
-                      aria-label={`Open ${path}`}
+                      aria-label={t("gittree.openFile", { path })}
                       onClick={() => onOpenFile(path)}
                     >
                       {path}
@@ -133,11 +143,11 @@ export default function LancerGitTree({
                 type="button"
                 onClick={() => setUnavailable(onShowSource(source) ? null : event.id)}
               >
-                Show in timeline
+                {t("gittree.showInTimeline")}
               </button>
             ) : null}
             {unavailable === event.id ? (
-              <p role="status">This source is unavailable in the current timeline.</p>
+              <p role="status">{t("gittree.sourceUnavailable")}</p>
             ) : null}
           </div>
         ) : null}

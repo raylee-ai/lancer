@@ -12,6 +12,8 @@ import { DEFAULT_KEYBINDINGS } from "@lancer/shared/keybindings";
 import * as Schema from "effect/Schema";
 import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
+import { getUiLocale, translateMessage, type UiLocale } from "../../i18n";
+import { settingsMessages } from "../../i18n/domains/settings";
 import { commandLabel } from "./KeybindingsSettings.logic";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
@@ -111,6 +113,56 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/voice": "Voice",
   "/settings/archived": "Archive",
 };
+
+type SettingsMessageKey = keyof typeof settingsMessages;
+
+const SETTINGS_SECTION_LABEL_KEYS: Readonly<Record<SettingsPath, SettingsMessageKey>> = {
+  "/settings/diagnostics": "section.diagnostics",
+  "/settings/projects": "section.projects",
+  "/settings/general": "section.general",
+  "/settings/appearance": "section.appearance",
+  "/settings/chat": "section.chat",
+  "/settings/diffs": "section.diffs",
+  "/settings/keybindings": "section.keybindings",
+  "/settings/snap-shot": "section.snapShot",
+  "/settings/providers": "section.providers",
+  "/settings/threads": "section.threads",
+  "/settings/browser": "section.browser",
+  "/settings/devices": "section.devices",
+  "/settings/scheduled-tasks": "section.scheduledTasks",
+  "/settings/source-control": "section.sourceControl",
+  "/settings/worktrees": "section.worktrees",
+  "/settings/connections": "section.connections",
+  "/settings/access": "section.access",
+  "/settings/secrets": "section.secrets",
+  "/settings/maintenance": "section.maintenance",
+  "/settings/labs": "section.labs",
+  "/settings/about": "section.about",
+  "/settings/voice": "section.voice",
+  "/settings/archived": "section.archived",
+};
+
+const SETTINGS_NAV_GROUP_HEADING_KEYS: Readonly<Record<string, SettingsMessageKey>> = {
+  Agents: "navGroup.agents",
+  Code: "navGroup.code",
+  Connections: "navGroup.connections",
+};
+
+export function getSettingsSectionLabel(
+  path: SettingsPath,
+  locale: UiLocale = getUiLocale(),
+): string {
+  return translateMessage(settingsMessages, SETTINGS_SECTION_LABEL_KEYS[path], undefined, locale);
+}
+
+export function getSettingsNavGroupHeading(
+  heading: string | null,
+  locale: UiLocale = getUiLocale(),
+): string | null {
+  if (heading === null) return null;
+  const key = SETTINGS_NAV_GROUP_HEADING_KEYS[heading];
+  return key ? translateMessage(settingsMessages, key, undefined, locale) : heading;
+}
 
 /** Sidebar order. A group without a heading is set apart by space alone. */
 export const SETTINGS_NAV_GROUPS: ReadonlyArray<{
@@ -219,6 +271,12 @@ const SOURCE_CONTROL_HOST_TERMS = sourceControlClients.definitions
   .join(" ");
 
 export const SETTINGS_SEARCH_ITEMS = [
+  {
+    id: "interface-language",
+    title: "Interface language",
+    to: "/settings/general",
+    searchTerms: ["language locale chinese english 界面语言 语言 中文 英文 简体中文"],
+  },
   {
     id: "storage-worktree-keep-when",
     targetId: "storage-worktrees",
@@ -1304,6 +1362,172 @@ export type SettingsSearchItemId = (typeof SETTINGS_SEARCH_ITEMS)[number]["id"];
 
 const SEARCH_ITEMS_BY_ID = new Map(SETTINGS_SEARCH_ITEMS.map((item) => [item.id, item] as const));
 
+const SEARCH_ITEM_TITLE_KEYS: Readonly<Record<string, SettingsMessageKey>> = {
+  "interface-language": "searchItem.interface-language",
+  "storage-worktree-keep-when": "searchItem.storage-worktree-keep-when",
+  "storage-delete-now": "searchItem.storage-delete-now",
+  "storage-worktrees": "searchItem.storage-worktrees",
+  "storage-worktrees-location": "searchItem.storage-worktrees-location",
+  "storage-artifacts": "searchItem.storage-artifacts",
+  "project-defaults": "searchItem.project-defaults",
+  "project-overview": "searchItem.project-overview",
+  "default-model": "searchItem.default-model",
+  "fallback-model": "searchItem.fallback-model",
+  "default-permissions": "searchItem.default-permissions",
+  "color-scheme": "searchItem.color-scheme",
+  theme: "searchItem.theme",
+  "setting-appearance-contrast": "searchItem.setting-appearance-contrast",
+  "setting-glass-opacity": "searchItem.setting-glass-opacity",
+  "diff-color-scheme": "searchItem.diff-color-scheme",
+  "chat-width": "searchItem.chat-width",
+  "thread-details-items": "searchItem.thread-details-items",
+  "effort-display": "searchItem.effort-display",
+  "math-rendering": "searchItem.math-rendering",
+  "panel-animations": "searchItem.panel-animations",
+  "environment-identification": "searchItem.environment-identification",
+  "interface-font": "searchItem.interface-font",
+  "prompt-font": "searchItem.prompt-font",
+  "code-font": "searchItem.code-font",
+  "terminal-font": "searchItem.terminal-font",
+  "separate-fonts": "searchItem.separate-fonts",
+  "font-smoothing": "searchItem.font-smoothing",
+  "word-wrap": "searchItem.word-wrap",
+  "composer-context": "searchItem.composer-context",
+  "project-grouping": "searchItem.project-grouping",
+  "project-order": "searchItem.project-order",
+  "snooze-options": "searchItem.snooze-options",
+  "snooze-limited-threads": "searchItem.snooze-limited-threads",
+  "auto-resume-limited-threads": "searchItem.auto-resume-limited-threads",
+  "working-shelf": "searchItem.working-shelf",
+  "boring-sidebar": "searchItem.boring-sidebar",
+  "boring-sidebar-multiline": "searchItem.boring-sidebar-multiline",
+  "tool-call-visibility": "searchItem.tool-call-visibility",
+  "guest-links": "searchItem.guest-links",
+  "linked-environments-beta": "searchItem.linked-environments-beta",
+  "prompt-suggestions-beta": "searchItem.prompt-suggestions-beta",
+  "simlock-hosts": "searchItem.simlock-hosts",
+  "worktree-fast-checkout": "searchItem.worktree-fast-checkout",
+  "voice-transcription-destination": "searchItem.voice-transcription-destination",
+  "voice-microphone": "searchItem.voice-microphone",
+  "dictation-shortcut-mode": "searchItem.dictation-shortcut-mode",
+  "speech-language": "searchItem.speech-language",
+  "speech-dictionary": "searchItem.speech-dictionary",
+  "speech-project-dictionary": "searchItem.speech-project-dictionary",
+  "speech-post-processing-model": "searchItem.speech-post-processing-model",
+  "speech-correction-word": "searchItem.speech-correction-word",
+  "speech-silence-filtering": "searchItem.speech-silence-filtering",
+  "remove-filler-words": "searchItem.remove-filler-words",
+  "speech-post-processing": "searchItem.speech-post-processing",
+  "speech-models": "searchItem.speech-models",
+  "speech-hardware": "searchItem.speech-hardware",
+  "microphone-test": "searchItem.microphone-test",
+  "transcription-test": "searchItem.transcription-test",
+  "auto-settle-inactive-threads": "searchItem.auto-settle-inactive-threads",
+  "compact-idle-threads": "searchItem.compact-idle-threads",
+  "auto-settle-merged-threads": "searchItem.auto-settle-merged-threads",
+  "keep-threads-with-pull-requests": "searchItem.keep-threads-with-pull-requests",
+  "days-before-auto-settle": "searchItem.days-before-auto-settle",
+  "thread-notifications": "searchItem.thread-notifications",
+  "in-app-notifications": "searchItem.in-app-notifications",
+  "time-format": "searchItem.time-format",
+  "response-streaming": "searchItem.response-streaming",
+  "hide-whitespace-changes": "searchItem.hide-whitespace-changes",
+  "default-diff-file-state": "searchItem.default-diff-file-state",
+  "diff-layout": "searchItem.diff-layout",
+  "proactive-panels": "searchItem.proactive-panels",
+  "skills-in-slash-menu": "searchItem.skills-in-slash-menu",
+  "composer-rich-text": "searchItem.composer-rich-text",
+  "send-shortcut": "searchItem.send-shortcut",
+  "follow-up-behavior": "searchItem.follow-up-behavior",
+  "provider-update-checks": "searchItem.provider-update-checks",
+  "continue-threads-after-server-update": "searchItem.continue-threads-after-server-update",
+  "background-activity": "searchItem.background-activity",
+  "new-threads": "searchItem.new-threads",
+  "worktree-submodules": "searchItem.worktree-submodules",
+  "start-from-origin": "searchItem.start-from-origin",
+  "add-project-starts-in": "searchItem.add-project-starts-in",
+  "ghq-clone-layout": "searchItem.ghq-clone-layout",
+  "unpin-confirmation": "searchItem.unpin-confirmation",
+  "archive-confirmation": "searchItem.archive-confirmation",
+  "delete-confirmation": "searchItem.delete-confirmation",
+  "quit-confirmation": "searchItem.quit-confirmation",
+  "text-generation-model": "searchItem.text-generation-model",
+  "thread-title-instructions": "searchItem.thread-title-instructions",
+  "app-version": "searchItem.app-version",
+  "update-track": "searchItem.update-track",
+  "cli-command": "searchItem.cli-command",
+  "mobile-app": "searchItem.mobile-app",
+  "privacy-policy": "searchItem.privacy-policy",
+  "telemetry-export": "searchItem.telemetry-export",
+  diagnostics: "searchItem.diagnostics",
+  "open-source-licenses": "searchItem.open-source-licenses",
+  keybindings: "searchItem.keybindings",
+  "snap-shot-enabled": "searchItem.snap-shot-enabled",
+  "snap-shot-accessibility": "searchItem.snap-shot-accessibility",
+  "snap-shot-shortcut": "searchItem.snap-shot-shortcut",
+  "snap-shot-sound": "searchItem.snap-shot-sound",
+  "snap-shot-flash": "searchItem.snap-shot-flash",
+  "snap-shot-animations": "searchItem.snap-shot-animations",
+  providers: "searchItem.providers",
+  "usage-providers": "searchItem.usage-providers",
+  "provider-health-check-interval": "searchItem.provider-health-check-interval",
+  "agent-browser-access": "searchItem.agent-browser-access",
+  "device-sources": "searchItem.device-sources",
+  "agent-device-access": "searchItem.agent-device-access",
+  "device-hub": "searchItem.device-hub",
+  "device-platform-support": "searchItem.device-platform-support",
+  "browser-profiles": "searchItem.browser-profiles",
+  "browser-default-profile": "searchItem.browser-default-profile",
+  "browser-default-viewport": "searchItem.browser-default-viewport",
+  "browser-default-zoom": "searchItem.browser-default-zoom",
+  "browser-default-appearance": "searchItem.browser-default-appearance",
+  "browser-recording-frame-rate": "searchItem.browser-recording-frame-rate",
+  "browser-recording-key-presses": "searchItem.browser-recording-key-presses",
+  "browser-recording-mouse-presses": "searchItem.browser-recording-mouse-presses",
+  "browser-link-target": "searchItem.browser-link-target",
+  "browser-search-engine": "searchItem.browser-search-engine",
+  "pull-request-links-open-in-app": "searchItem.pull-request-links-open-in-app",
+  "browser-auto-show-floating-preview": "searchItem.browser-auto-show-floating-preview",
+  "automatic-pull": "searchItem.automatic-pull",
+  "remove-agent-credits-on-merge": "searchItem.remove-agent-credits-on-merge",
+  "pull-request-merge-method": "searchItem.pull-request-merge-method",
+  "source-control": "searchItem.source-control",
+  "git-fetch-interval": "searchItem.git-fetch-interval",
+  "worktree-branch-naming": "searchItem.worktree-branch-naming",
+  "source-control-writing-style": "searchItem.source-control-writing-style",
+  "follow-change-request-templates": "searchItem.follow-change-request-templates",
+  "source-control-writer-model": "searchItem.source-control-writer-model",
+  "review-guides": "searchItem.review-guides",
+  "review-guide-model": "searchItem.review-guide-model",
+  "review-guide-instructions": "searchItem.review-guide-instructions",
+  "project-actions": "searchItem.project-actions",
+  "environment-icon": "searchItem.environment-icon",
+  "local-environment": "searchItem.local-environment",
+  "network-access": "searchItem.network-access",
+  "tailscale-https": "searchItem.tailscale-https",
+  "wsl-backend": "searchItem.wsl-backend",
+  "t3-connect": "searchItem.t3-connect",
+  "hold-webhooks-while-offline": "searchItem.hold-webhooks-while-offline",
+  "publish-agent-activity": "searchItem.publish-agent-activity",
+  "connections-environment": "searchItem.connections-environment",
+  "linked-environments": "searchItem.linked-environments",
+  "remote-environments": "searchItem.remote-environments",
+  "load-balancing": "searchItem.load-balancing",
+  "pull-request-routing": "searchItem.pull-request-routing",
+  "secret-providers": "searchItem.secret-providers",
+  "secret-providers-add": "searchItem.secret-providers-add",
+  archive: "searchItem.archive",
+};
+
+export function getSettingsSearchItemTitle(
+  item: Pick<SettingsSearchItem, "id" | "title">,
+  locale: UiLocale = getUiLocale(),
+): string {
+  if (locale === "en") return item.title;
+  const key = SEARCH_ITEM_TITLE_KEYS[item.id];
+  return key ? translateMessage(settingsMessages, key, undefined, locale) : item.title;
+}
+
 const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScope | null>> = {
   "/settings/diagnostics": "environment",
   "/settings/projects": "project",
@@ -1368,7 +1592,7 @@ export function getSettingsSearchTargetScope(targetId: string) {
     items.find((candidate) => candidate.targetId === targetId);
   return item
     ? {
-        title: item.title,
+        title: getSettingsSearchItemTitle(item),
         scope: item.scope ?? SETTINGS_CATEGORY_SCOPES[item.to],
         ...(item.requiresThreadAutoSettlement ? { requiresThreadAutoSettlement: true } : {}),
       }
@@ -1428,12 +1652,20 @@ export function isSettingsSearchScopeAvailable(
   }
 }
 
+export function getSettingsSearchItemTitleById(
+  id: string,
+  locale: UiLocale = getUiLocale(),
+): string | null {
+  const item = SEARCH_ITEMS_BY_ID.get(id as SettingsSearchItemId);
+  return item ? getSettingsSearchItemTitle(item, locale) : null;
+}
+
 export function searchableSetting(id: SettingsSearchItemId): {
   readonly id: string;
   readonly title: string;
 } {
-  const { id: anchorId, title } = SEARCH_ITEMS_BY_ID.get(id)!;
-  return { id: anchorId, title };
+  const item = SEARCH_ITEMS_BY_ID.get(id)!;
+  return { id: item.id, title: getSettingsSearchItemTitle(item) };
 }
 
 export function filterAvailableSettingsSearchItems(
@@ -1481,26 +1713,36 @@ export function searchSettings(
   return settingsForThisPlatform(items)
     .flatMap((item, index) => {
       const title = normalizeSearchText(item.title);
+      const zhTitleKey = SEARCH_ITEM_TITLE_KEYS[item.id];
+      const zhTitle = zhTitleKey
+        ? normalizeSearchText(translateMessage(settingsMessages, zhTitleKey, undefined, "zh-CN"))
+        : "";
+      const sectionEn = normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]);
+      const sectionZh = normalizeSearchText(getSettingsSectionLabel(item.to, "zh-CN"));
       const fields = [
         title,
-        normalizeSearchText(SETTINGS_SECTION_LABELS[item.to]),
+        ...(zhTitle && zhTitle !== title ? [zhTitle] : []),
+        sectionEn,
+        ...(sectionZh && sectionZh !== sectionEn ? [sectionZh] : []),
         ...(item.searchTerms ?? []).map(normalizeSearchText),
       ];
       if (!queryTokens.every((token) => fields.some((field) => field.includes(token)))) return [];
 
       const exactPhraseField = fields.findIndex((field) => field.includes(normalizedQuery));
-      const rank =
-        title === normalizedQuery
-          ? 5
-          : title.startsWith(normalizedQuery)
-            ? 4
-            : title.includes(normalizedQuery)
-              ? 3
-              : queryTokens.every((token) => title.includes(token))
-                ? 2
-                : exactPhraseField >= 0
-                  ? 1
-                  : 0;
+      const titleCandidates = zhTitle && zhTitle !== title ? [title, zhTitle] : [title];
+      const rank = titleCandidates.some((candidate) => candidate === normalizedQuery)
+        ? 5
+        : titleCandidates.some((candidate) => candidate.startsWith(normalizedQuery))
+          ? 4
+          : titleCandidates.some((candidate) => candidate.includes(normalizedQuery))
+            ? 3
+            : titleCandidates.some((candidate) =>
+                  queryTokens.every((token) => candidate.includes(token)),
+                )
+              ? 2
+              : exactPhraseField >= 0
+                ? 1
+                : 0;
       return [{ item, index, rank }];
     })
     .toSorted(

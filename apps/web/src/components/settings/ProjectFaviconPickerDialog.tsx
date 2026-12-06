@@ -5,6 +5,8 @@ import { useState } from "react";
 
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { useTheme } from "~/hooks/useTheme";
+import { translateMessage, useDomainI18n } from "~/i18n";
+import { p2Settings3Messages } from "~/i18n/domains/p2_settings_3";
 import { getLocalFileManagerName, isWindowsPlatform } from "~/lib/utils";
 import { CommandPaletteContent } from "../CommandPaletteContent";
 import type { CommandPaletteActionItem } from "../CommandPalette.logic";
@@ -21,8 +23,16 @@ import { ProjectFaviconThumbnail } from "./ProjectFaviconThumbnail";
 
 function emptyMessage(query: string, error: string | null, isPending: boolean): string {
   if (error) return error;
-  if (isPending) return query.trim() ? "Searching project files…" : "Indexing project files…";
-  return query.trim() ? "No matching image files." : "No image files found.";
+  if (isPending) {
+    return translateMessage(
+      p2Settings3Messages,
+      query.trim() ? "faviconPicker.searching" : "faviconPicker.indexing",
+    );
+  }
+  return translateMessage(
+    p2Settings3Messages,
+    query.trim() ? "faviconPicker.noMatchingImages" : "faviconPicker.noImagesFound",
+  );
 }
 export function canPickExternalProjectFavicon(cwd: string, platform: string): boolean {
   return !isWindowsPlatform(platform) || isWindowsAbsolutePath(cwd);
@@ -37,6 +47,7 @@ export function ProjectFaviconPickerDialog(props: {
   readonly open: boolean;
   readonly projectName: string;
 }) {
+  const { t } = useDomainI18n(p2Settings3Messages);
   const [query, setQuery] = useState("");
   const [highlightedItemValue, setHighlightedItemValue] = useState<string | null>(null);
   const [isPickingExternal, setIsPickingExternal] = useState(false);
@@ -77,15 +88,15 @@ export function ProjectFaviconPickerDialog(props: {
     <CommandDialog open={props.open} onOpenChange={props.onOpenChange}>
       {props.open ? (
         <CommandDialogPopup
-          aria-label="Choose project icon"
+          aria-label={t("faviconPicker.ariaLabel")}
           className="overflow-hidden"
           onBackdropPointerDown={() => props.onOpenChange(false)}
         >
           <CommandPaletteContent
-            aria-label="Choose project icon"
+            aria-label={t("faviconPicker.ariaLabel")}
             autoHighlight="always"
-            escapeLabel="Close"
-            footerActionLabel="Select icon"
+            escapeLabel={t("common.close")}
+            footerActionLabel={t("faviconPicker.selectIcon")}
             footerTrailing={
               pickExternal ? (
                 <CommandFooterAction
@@ -101,19 +112,21 @@ export function ProjectFaviconPickerDialog(props: {
                       .catch((error: unknown) => {
                         toastManager.add({
                           type: "error",
-                          title: "Could not open image picker",
+                          title: t("faviconPicker.toastOpenFailedTitle"),
                           description:
-                            error instanceof Error ? error.message : "An error occurred.",
+                            error instanceof Error
+                              ? error.message
+                              : t("faviconPicker.toastOpenFailedFallback"),
                         });
                       })
                       .finally(() => setIsPickingExternal(false));
                   }}
                 >
-                  {`Open in ${fileManagerName}`}
+                  {t("faviconPicker.openInFileManager", { fileManager: fileManagerName })}
                 </CommandFooterAction>
               ) : null
             }
-            inputProps={{ placeholder: "Search image files…" }}
+            inputProps={{ placeholder: t("faviconPicker.searchPlaceholder") }}
             mode="none"
             onItemHighlighted={(value) => {
               setHighlightedItemValue(typeof value === "string" ? value : null);

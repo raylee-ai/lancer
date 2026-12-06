@@ -39,6 +39,8 @@ import { Button } from "~/components/ui/button";
 import { Input } from "~/components/ui/input";
 import { toastManager } from "~/components/ui/toast";
 import { cn } from "~/lib/utils";
+import { translateMessage, useDomainI18n } from "~/i18n";
+import { p2DevicePreviewMessages } from "~/i18n/domains/p2_device_preview";
 import { refreshPreviewStreamAccess, usePreviewStreamAccess } from "~/state/previewStream";
 import { observeResize } from "~/lib/observeResize";
 
@@ -110,9 +112,9 @@ async function copyPageText(text: string) {
   } catch {
     const id = toastManager.add({
       type: "info",
-      title: "The page copied text",
+      title: translateMessage(p2DevicePreviewMessages, "serverBrowser.pageCopiedText"),
       actionProps: {
-        children: "Copy",
+        children: translateMessage(p2DevicePreviewMessages, "serverBrowser.copy"),
         onClick: () => {
           toastManager.close(id);
           void navigator.clipboard.writeText(text).catch(() => undefined);
@@ -125,9 +127,11 @@ async function copyPageText(text: string) {
 function offerDownload(download: PreviewStreamDownload) {
   const id = toastManager.add({
     type: "info",
-    title: `Downloaded ${download.fileName}`,
+    title: translateMessage(p2DevicePreviewMessages, "serverBrowser.downloadedFile", {
+      fileName: download.fileName,
+    }),
     actionProps: {
-      children: "Save",
+      children: translateMessage(p2DevicePreviewMessages, "serverBrowser.save"),
       onClick: () => {
         toastManager.close(id);
         const anchor = document.createElement("a");
@@ -169,6 +173,7 @@ export function ServerBrowserSurface(props: {
     pdfUrl = null,
     ref,
   } = props;
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const keySentRef = useRef(false);
@@ -189,7 +194,7 @@ export function ServerBrowserSurface(props: {
     void uploadPreviewStreamFiles(chooser, files).catch((cause: unknown) =>
       toastManager.add({
         type: "error",
-        title: "Could not send the files to the page",
+        title: t("serverBrowser.uploadFailed"),
         description: cause instanceof Error ? cause.message : undefined,
       }),
     );
@@ -764,7 +769,11 @@ export function ServerBrowserSurface(props: {
               send({ type: control.controller === "you" ? "releaseControl" : "takeControl" })
             }
           >
-            {control.controller === "you" ? "Release control" : "Take control"}
+            {t(
+              control.controller === "you"
+                ? "serverBrowser.releaseControl"
+                : "serverBrowser.takeControl",
+            )}
           </Button>
         ) : null}
       </div>
@@ -773,7 +782,7 @@ export function ServerBrowserSurface(props: {
           <embed
             src={pdfUrl}
             type="application/pdf"
-            title="PDF document"
+            title={t("serverBrowser.pdfDocument")}
             className="absolute inset-0 z-10 size-full border-0"
           />
         ) : null}
@@ -796,8 +805,8 @@ export function ServerBrowserSurface(props: {
         {/* Pin top-left to avoid focus scrolling; 16px prevents iOS focus zoom. */}
         <textarea
           ref={inputRef}
-          aria-label="Browser page"
-          aria-description="Press Shift+Escape to leave the browser page."
+          aria-label={t("serverBrowser.browserPage")}
+          aria-description={t("serverBrowser.leavePageDescription")}
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
@@ -826,10 +835,10 @@ export function ServerBrowserSurface(props: {
           <div
             className="absolute inset-x-2 top-2 z-10 flex flex-col gap-2 rounded-lg border border-border bg-background p-3 shadow-lg"
             role="dialog"
-            aria-label="Choose files for the page"
+            aria-label={t("serverBrowser.chooseFilesDialog")}
           >
             <p className="text-sm">
-              The page asks for {fileChooser.multiple ? "files" : "a file"}.
+              {t(fileChooser.multiple ? "serverBrowser.asksForFiles" : "serverBrowser.asksForFile")}
             </p>
             <input
               ref={fileInputRef}
@@ -845,10 +854,10 @@ export function ServerBrowserSurface(props: {
             />
             <div className="flex justify-end gap-2">
               <Button variant="outline" size="sm" onClick={() => answerFileChooser([])}>
-                Cancel
+                {t("serverBrowser.cancel")}
               </Button>
               <Button size="sm" onClick={() => fileInputRef.current?.click()}>
-                Choose {fileChooser.multiple ? "files" : "file"}
+                {t(fileChooser.multiple ? "serverBrowser.chooseFiles" : "serverBrowser.chooseFile")}
               </Button>
             </div>
           </div>
@@ -857,14 +866,14 @@ export function ServerBrowserSurface(props: {
           <div
             className="absolute inset-x-2 top-2 z-10 flex flex-col gap-2 rounded-lg border border-border bg-background p-3 shadow-lg"
             role="dialog"
-            aria-label="Browser dialog"
+            aria-label={t("serverBrowser.browserDialog")}
           >
             <p className="break-words text-sm">{control.dialog.message}</p>
             {control.controller === "you" ? (
               <>
                 {control.dialog.type === "prompt" ? (
                   <Input
-                    aria-label="Dialog response"
+                    aria-label={t("serverBrowser.dialogResponse")}
                     value={promptText}
                     onChange={(event) => setPromptText(event.target.value)}
                   />
@@ -875,7 +884,7 @@ export function ServerBrowserSurface(props: {
                     size="sm"
                     onClick={() => send({ type: "dialog", accept: false })}
                   >
-                    Dismiss
+                    {t("serverBrowser.dismiss")}
                   </Button>
                   <Button
                     size="sm"
@@ -887,12 +896,14 @@ export function ServerBrowserSurface(props: {
                       })
                     }
                   >
-                    Accept
+                    {t("serverBrowser.accept")}
                   </Button>
                 </div>
               </>
             ) : (
-              <p className="text-xs text-muted-foreground">Take control to respond.</p>
+              <p className="text-xs text-muted-foreground">
+                {t("serverBrowser.takeControlToRespond")}
+              </p>
             )}
           </div>
         ) : null}
@@ -904,7 +915,7 @@ export function ServerBrowserSurface(props: {
           </p>
           <CommandBlock command={hostSetup.command} className="w-full max-w-md text-left" />
           <Button variant="outline" size="sm" onClick={() => setHostSetup(null)}>
-            Try again
+            {t("serverBrowser.tryAgain")}
           </Button>
         </div>
       ) : null}
@@ -912,7 +923,7 @@ export function ServerBrowserSurface(props: {
         // The page can be invisible beneath an empty or unreachable state; reconnect must remain reachable.
         <div className="visible absolute inset-0 z-20 flex flex-col items-center justify-center gap-2 bg-background p-3 text-center">
           <p role="alert" className="text-xs text-muted-foreground">
-            Browser connection was refused.
+            {t("serverBrowser.connectionRefused")}
           </p>
           <Button
             variant="outline"
@@ -923,7 +934,7 @@ export function ServerBrowserSurface(props: {
               refreshPreviewStreamAccess(environmentId);
             }}
           >
-            Reconnect
+            {t("serverBrowser.reconnect")}
           </Button>
         </div>
       ) : null}

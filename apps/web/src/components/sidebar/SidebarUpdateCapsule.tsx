@@ -1,6 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { type ReactNode, useSyncExternalStore } from "react";
 
+import { useDomainI18n } from "~/i18n";
+import { p2CloudGuestMessages } from "~/i18n/domains/p2_cloud_guest";
 import { cn } from "~/lib/utils";
 import { environmentIdsKey } from "~/state/environmentAtomList";
 import { environmentUpdateStatesAtom } from "~/state/server";
@@ -14,6 +16,7 @@ import {
   resolveUpdateRunMachineStatus,
   type UpdateEverythingRun,
   type UpdateRunLocalState,
+  type UpdateRunMachineStatus,
   type UpdateRunMachineView,
 } from "./updateEverything.logic";
 import {
@@ -44,15 +47,35 @@ function useUpdateRunMachineViews(run: UpdateEverythingRun): ReadonlyArray<Updat
   }));
 }
 
-function localStatusLabel(run: UpdateEverythingRun, local: UpdateRunLocalState, now: number) {
+const RUN_STATUS_KEY = {
+  providers: "updateCapsule.statusProviders",
+  waiting: "updateCapsule.statusWaiting",
+  downloading: "updateCapsule.statusDownloading",
+  restarting: "updateCapsule.statusRestarting",
+  done: "updateCapsule.statusDone",
+  failed: "updateCapsule.statusFailed",
+} as const satisfies Record<UpdateRunMachineStatus, keyof typeof p2CloudGuestMessages>;
+
+type CloudGuestTranslate = ReturnType<typeof useDomainI18n<typeof p2CloudGuestMessages>>["t"];
+
+function localStatusLabel(
+  run: UpdateEverythingRun,
+  local: UpdateRunLocalState,
+  now: number,
+  t: CloudGuestTranslate,
+) {
   if (run.phase === "countdown" && run.restartAt !== null) {
-    return `restarts in ${Math.max(0, Math.ceil((run.restartAt - now) / 1000))}s`;
+    return t("updateCapsule.restartsIn", {
+      seconds: Math.max(0, Math.ceil((run.restartAt - now) / 1000)),
+    });
   }
-  if (run.phase === "installing") return "restarting";
+  if (run.phase === "installing") return t("updateCapsule.restarting");
   if (local?.status === "downloading") {
-    return `downloading${local.percent === null ? "" : ` ${Math.floor(local.percent)}%`}`;
+    return local.percent === null
+      ? t("updateCapsule.downloading")
+      : t("updateCapsule.downloadingPercent", { percent: Math.floor(local.percent) });
   }
-  return "restarts after the servers";
+  return t("updateCapsule.restartsAfterServers");
 }
 
 export function SidebarUpdateCapsule({
@@ -66,6 +89,7 @@ export function SidebarUpdateCapsule({
   readonly icon: ReactNode;
   readonly onRestart?: () => Promise<void>;
 }) {
+  const { locale, t } = useDomainI18n(p2CloudGuestMessages);
   const machines = useUpdateRunMachineViews(run);
   const hasActiveMachine = machines.some(
     ({ status }) => status !== "done" && status !== "failed" && status !== "waiting",
@@ -77,7 +101,11 @@ export function SidebarUpdateCapsule({
   const settled = !hasActiveMachine && run.localVersion === null;
 
   const actionLabel =
-    view.action === "later" ? "Later" : view.action === "retry" ? "Retry" : "Dismiss";
+    view.action === "later"
+      ? t("updateCapsule.later")
+      : view.action === "retry"
+        ? t("common.retry")
+        : t("common.dismiss");
   const runAction = () => {
     if (view.action === "later") postponeUpdateRestart();
     else if (view.action === "retry") retryFailedUpdateRunServers(updateServer);
@@ -130,16 +158,16 @@ export function SidebarUpdateCapsule({
         <div className="flex flex-col gap-1 text-xs">
           {run.localVersion !== null ? (
             <div className="flex items-center justify-between gap-3">
-              <span>This app</span>
+              <span>{t("update.thisApp")}</span>
               <span className="text-muted-foreground tabular-nums">
-                {localStatusLabel(run, local, now)}
+                {localStatusLabel(run, local, now, t)}
               </span>
             </div>
           ) : onRestart ? (
             <div className="flex items-center justify-between gap-3">
-              <span>This app</span>
+              <span>{t("update.thisApp")}</span>
               <Button size="xs" variant="outline" onClick={() => void onRestart()}>
-                Restart to update
+                {t("updateCapsule.restartToUpdate")}
               </Button>
             </div>
           ) : null}
@@ -153,7 +181,7 @@ export function SidebarUpdateCapsule({
                     status === "failed" ? "text-destructive" : "text-muted-foreground",
                   )}
                 >
-                  {RUN_STATUS_LABELS[status]}
+                  {locale === "en" ? RUN_STATUS_LABELS[status] : t(RUN_STATUS_KEY[status])}
                   {status !== "done" && status !== "failed" && status !== "waiting"
                     ? ` ${formatUpdateElapsed(now - machine.startedAt)}`
                     : ""}
@@ -168,11 +196,11 @@ export function SidebarUpdateCapsule({
             <div className="mt-1 flex justify-end gap-1">
               {view.action === "retry" ? (
                 <Button size="xs" variant="outline" onClick={runAction}>
-                  Retry
+                  {t("common.retry")}
                 </Button>
               ) : null}
               <Button size="xs" variant="ghost" onClick={dismissSettledUpdateRunMachines}>
-                Dismiss
+                {t("common.dismiss")}
               </Button>
             </div>
           ) : null}

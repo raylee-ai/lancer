@@ -5,6 +5,8 @@ import {
   useClientSettingsHydrated,
   updateClientSettings,
 } from "~/hooks/useSettings";
+import { useDomainI18n } from "~/i18n";
+import { p2Settings6Messages } from "~/i18n/domains/p2_settings_6";
 import type { EnvironmentPresentation } from "~/state/environments";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
@@ -13,10 +15,10 @@ import { FoldedSettingsSection } from "./FoldedSettingsSection";
 import { searchableSetting } from "./settingsSearch";
 
 const preferences = [
-  { value: 100, label: "Prefer" },
-  { value: 50, label: "Normal" },
-  { value: 25, label: "Less often" },
-  { value: 0, label: "Manual only" },
+  { value: 100, labelKey: "loadBalancing.prefer" },
+  { value: 50, labelKey: "loadBalancing.normal" },
+  { value: 25, labelKey: "loadBalancing.lessOften" },
+  { value: 0, labelKey: "loadBalancing.manualOnly" },
 ] as const;
 
 type LoadPreference = (typeof preferences)[number]["value"];
@@ -27,19 +29,14 @@ function loadPreferenceForWeight(weight: number | undefined): LoadPreference {
   return weight < 50 ? 25 : 100;
 }
 
-function preferenceLabel(preference: LoadPreference): string {
-  return preferences.find((entry) => entry.value === preference)!.label;
-}
-
 function summarizeLoadPreferences(
   environments: ReadonlyArray<Pick<EnvironmentPresentation, "environmentId" | "label">>,
   weights: Readonly<Record<string, number>>,
+  getLabel: (preference: LoadPreference) => string,
 ): string | null {
   const parts = environments.flatMap((environment) => {
     const preference = loadPreferenceForWeight(weights[environment.environmentId]);
-    return preference === 50
-      ? []
-      : [`${environment.label} ${preferenceLabel(preference).toLowerCase()}`];
+    return preference === 50 ? [] : [`${environment.label} ${getLabel(preference).toLowerCase()}`];
   });
   return parts.length === 0 ? null : parts.join(" · ");
 }
@@ -49,6 +46,7 @@ export function LoadBalancingSettings({
 }: {
   environments: ReadonlyArray<EnvironmentPresentation>;
 }) {
+  const { t } = useDomainI18n(p2Settings6Messages);
   const settings = useClientSettings((current) => ({
     loadBalancingEnabled: current.loadBalancingEnabled,
     loadBalancingWeights: current.loadBalancingWeights,
@@ -57,6 +55,13 @@ export function LoadBalancingSettings({
 
   if (environments.length < 2) return null;
 
+  const preferenceItems = preferences.map(({ value, labelKey }) => ({
+    value,
+    label: t(labelKey),
+  }));
+  const preferenceLabel = (preference: LoadPreference) =>
+    preferenceItems.find((entry) => entry.value === preference)!.label;
+
   const { id, title } = searchableSetting("load-balancing");
   return (
     <FoldedSettingsSection
@@ -64,12 +69,12 @@ export function LoadBalancingSettings({
       title={title}
       summary={
         settings.loadBalancingEnabled
-          ? summarizeLoadPreferences(environments, settings.loadBalancingWeights)
-          : "Off"
+          ? summarizeLoadPreferences(environments, settings.loadBalancingWeights, preferenceLabel)
+          : t("common.off")
       }
       control={
         <Switch
-          aria-label="Automatically balance load"
+          aria-label={t("loadBalancing.toggleAria")}
           checked={settings.loadBalancingEnabled}
           disabled={!settingsHydrated}
           onCheckedChange={(loadBalancingEnabled) => updateClientSettings({ loadBalancingEnabled })}
@@ -77,8 +82,7 @@ export function LoadBalancingSettings({
       }
     >
       <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-        New threads in shared projects start on the machine with the most free CPU and memory,
-        weighted by each machine's preference.
+        {t("loadBalancing.description")}
       </p>
       {environments.map((environment) => (
         <EnvironmentRow
@@ -88,7 +92,7 @@ export function LoadBalancingSettings({
           subtitle={<EnvironmentTransportLabel environment={environment} />}
         >
           <Select
-            items={preferences}
+            items={preferenceItems}
             value={loadPreferenceForWeight(
               settings.loadBalancingWeights[environment.environmentId],
             )}
@@ -106,12 +110,12 @@ export function LoadBalancingSettings({
             <SelectTrigger
               size="xs"
               className="w-32"
-              aria-label={`${environment.label} load preference`}
+              aria-label={t("loadBalancing.preferenceAria", { label: environment.label })}
             >
               <SelectValue />
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
-              {preferences.map(({ value, label }) => (
+              {preferenceItems.map(({ value, label }) => (
                 <SelectItem key={value} value={value}>
                   {label}
                 </SelectItem>

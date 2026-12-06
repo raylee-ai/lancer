@@ -7,18 +7,14 @@ import {
   connectCliSignInRedirectUrl,
 } from "../../cloud/connectCliAuth";
 import { isElectron } from "../../env";
+import { useDomainI18n } from "~/i18n";
+import { p2CloudGuestMessages } from "~/i18n/domains/p2_cloud_guest";
 import { StandalonePage, StandalonePageHeader } from "../ui/standalone-page";
 import { resolveClerkSignInProps } from "../clerk/authRedirect";
 import { Button } from "../ui/button";
 
-const invalidLinkMessage = {
-  context: "Authorization request",
-  title: "This connect link is incomplete",
-  description:
-    "The link is missing its authorization request. Re-run `lancer connect` in your terminal and open the freshly printed URL.",
-} as const;
-
 export function ConnectCliAuthorizeSurface() {
+  const { t } = useDomainI18n(p2CloudGuestMessages);
   const [request] = useState(() => readConnectAuthorizeRequest(new URL(window.location.href)));
   const clerk = useClerk();
   const { isLoaded, isSignedIn } = useAuth();
@@ -61,7 +57,11 @@ export function ConnectCliAuthorizeSurface() {
   if (!request) {
     return (
       <StandalonePage>
-        <StandalonePageHeader {...invalidLinkMessage} />
+        <StandalonePageHeader
+          context={t("cliAuth.invalidContext")}
+          title={t("cliAuth.invalidTitle")}
+          description={t("cliAuth.invalidDescription")}
+        />
       </StandalonePage>
     );
   }
@@ -69,18 +69,16 @@ export function ConnectCliAuthorizeSurface() {
   return (
     <StandalonePage>
       <StandalonePageHeader
-        context="Browser authorization"
-        title="Connecting your terminal"
+        context={t("cliAuth.browserContext")}
+        title={t("cliAuth.connectingTitle")}
         description={
-          isSignedIn
-            ? "Redirecting to authorize T3 Connect for your CLI…"
-            : "Sign in to continue authorizing T3 Connect for your CLI."
+          isSignedIn ? t("cliAuth.redirectingDescription") : t("cliAuth.signInDescription")
         }
       />
       {isLoaded && !isSignedIn ? (
         <div className="mt-6">
           <Button type="button" onClick={openSignIn}>
-            Sign in
+            {t("cliAuth.signInButton")}
           </Button>
         </div>
       ) : null}

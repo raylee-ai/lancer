@@ -10,6 +10,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { cn } from "~/lib/utils";
 import { modelPickerModelKey } from "./modelPickerKeys";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { useDomainI18n } from "~/i18n";
+import { p2ChatExt3Messages } from "~/i18n/domains/p2_chat_ext_3";
 
 export const ModelListRow = memo(function ModelListRow(props: {
   index: number;
@@ -34,6 +36,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
   disabledReason?: string | null;
   onToggleFavorite: (instanceId: ProviderInstanceId, slug: string) => void;
 }) {
+  const { t } = useDomainI18n(p2ChatExt3Messages);
   const model = {
     slug: props.slug,
     name: props.name,
@@ -88,14 +91,14 @@ export const ModelListRow = memo(function ModelListRow(props: {
         {props.showNewBadge ? (
           <span
             className="shrink-0 rounded border border-update/35 bg-update/15 px-0.5 py-px text-3xs font-bold uppercase leading-none tracking-wide text-update-foreground"
-            aria-label="New model"
+            aria-label={t("modelRow.newModelAria")}
           >
-            New
+            {t("modelRow.newBadge")}
           </span>
         ) : null}
         {props.unavailable ? (
           <Badge variant="outline" size="sm">
-            Unavailable
+            {t("modelRow.unavailable")}
           </Badge>
         ) : null}
       </div>
@@ -115,7 +118,11 @@ export const ModelListRow = memo(function ModelListRow(props: {
                   event.stopPropagation();
                 }}
                 disabled={Boolean(props.disabledReason)}
-                aria-label={props.isFavorite ? "Remove from favorites" : "Add to favorites"}
+                aria-label={
+                  props.isFavorite
+                    ? t("modelRow.removeFromFavorites")
+                    : t("modelRow.addToFavorites")
+                }
               >
                 <StarIcon
                   className={cn(
@@ -129,7 +136,7 @@ export const ModelListRow = memo(function ModelListRow(props: {
             }
           />
           <TooltipPopup side="top" align="center">
-            {props.isFavorite ? "Remove from favorites" : "Add to favorites"}
+            {props.isFavorite ? t("modelRow.removeFromFavorites") : t("modelRow.addToFavorites")}
           </TooltipPopup>
         </Tooltip>
         {props.jumpLabel ? <Kbd>{props.jumpLabel}</Kbd> : null}

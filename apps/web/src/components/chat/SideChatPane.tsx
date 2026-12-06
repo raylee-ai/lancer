@@ -29,6 +29,8 @@ import { Button } from "../ui/button";
 import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { BackgroundThreadContext } from "./backgroundThread";
+import { useDomainI18n } from "../../i18n";
+import { p2ChatExt1Messages } from "../../i18n/domains/p2_chat_ext_1";
 
 /** A side chat tab: its title, Bring back, Delete and Close, over the side chat's own chat. */
 export default function SideChatPane(props: {
@@ -37,6 +39,7 @@ export default function SideChatPane(props: {
   readonly parentPanel: SideChatParentPanel;
   readonly onClose: () => void;
 }) {
+  const { t } = useDomainI18n(p2ChatExt1Messages);
   const { parentRef, threadId } = props;
   const threadRef = scopeThreadRef(parentRef.environmentId, threadId);
   // oxlint-disable-next-line lancer/no-unreasoned-state-sync -- registers the parent panel as host in the panel store
@@ -57,11 +60,11 @@ export default function SideChatPane(props: {
   const mergeRun = projection ? resolveLatestMergeBackRun(projection) : null;
   // A pending merge-back would fail the main thread's queued message, so the server refuses it.
   const bringBackBlockedReason = !canOperate
-    ? "This connection cannot change threads."
+    ? t("sideChat.cannotChangeThreads")
     : threadRuntimeIsActive(parent?.runtime)
-      ? "Available when the main thread is idle."
+      ? t("sideChat.availableWhenMainIdle")
       : mergeRun === null
-        ? "Available after a finished reply."
+        ? t("sideChat.availableAfterFinishedReply")
         : null;
 
   const bringBack = async () => {
@@ -75,14 +78,14 @@ export default function SideChatPane(props: {
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
-        title: "Brought back",
-        description: "The main thread gets this side chat with your next message there.",
+        title: t("sideChat.broughtBackTitle"),
+        description: t("sideChat.broughtBackDescription"),
       });
     } else if (!isAtomCommandInterrupted(result)) {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: "Could not bring back the side chat",
+        title: t("sideChat.bringBackErrorTitle"),
         ...(error instanceof Error ? { description: error.message } : {}),
       });
     }
@@ -96,8 +99,8 @@ export default function SideChatPane(props: {
       const confirmed = await settlePromise(() =>
         api.dialogs.confirm(
           [
-            `Delete side chat "${shell.title}"?`,
-            "This permanently clears its conversation history.",
+            t("sideChat.deleteConfirmTitle", { title: shell.title }),
+            t("sideChat.deleteConfirmBody"),
           ].join("\n"),
           { variant: "destructive" },
         ),
@@ -116,7 +119,7 @@ export default function SideChatPane(props: {
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: "Could not delete the side chat",
+        title: t("sideChat.deleteErrorTitle"),
         ...(error instanceof Error ? { description: error.message } : {}),
       });
     }
@@ -126,7 +129,7 @@ export default function SideChatPane(props: {
     <div data-side-chat-pane className="flex h-full min-h-0 flex-col">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b border-border pr-1 pl-3">
         <span className="min-w-0 flex-1 truncate text-xs font-medium">
-          {shell?.title ?? "Side chat"}
+          {shell?.title ?? t("sideChat.defaultTitle")}
         </span>
         <Tooltip>
           <TooltipTrigger
@@ -137,30 +140,35 @@ export default function SideChatPane(props: {
                 aria-disabled={bringBackBlockedReason !== null || bringingBack || undefined}
                 onClick={() => void bringBack()}
               >
-                Bring back
+                {t("sideChat.bringBack")}
               </Button>
             }
           />
           <TooltipPopup side="bottom">
-            {bringBackBlockedReason ?? "Adds this side chat to the main thread's next message."}
+            {bringBackBlockedReason ?? t("sideChat.bringBackTooltip")}
           </TooltipPopup>
         </Tooltip>
         <Button
           variant="ghost"
           size="icon-xs"
-          aria-label="Delete side chat"
+          aria-label={t("sideChat.deleteAria")}
           disabled={!canOperate || shell === null || deleting}
           onClick={() => void deleteSideChat()}
         >
           <Trash2Icon />
         </Button>
-        <Button variant="ghost" size="icon-xs" aria-label="Close side chat" onClick={props.onClose}>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label={t("sideChat.closeAria")}
+          onClick={props.onClose}
+        >
           <XIcon />
         </Button>
       </div>
       {shell === null ? (
         snapshotLoaded ? (
-          <p className="p-3 text-xs text-muted-foreground">This side chat was deleted.</p>
+          <p className="p-3 text-xs text-muted-foreground">{t("sideChat.deleted")}</p>
         ) : null
       ) : (
         <BackgroundThreadContext value>

@@ -1,5 +1,7 @@
 import { Check, Copy } from "lucide";
 import { useRef } from "react";
+import { useDomainI18n } from "~/i18n";
+import { p2FilesDiffsMiscMessages } from "~/i18n/domains/p2_files_diffs_misc";
 import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { cn } from "../lib/utils";
 import {
@@ -12,6 +14,7 @@ import { MorphIcon } from "~/components/MorphIcon";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 
 export function DiffFilePathCopyButton({ filePath }: { filePath: string }) {
+  const { t } = useDomainI18n(p2FilesDiffsMiscMessages);
   const ref = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
     onCopy: () => showAnchoredCopySuccessToast(ref),
@@ -27,7 +30,7 @@ export function DiffFilePathCopyButton({ filePath }: { filePath: string }) {
             ref={ref}
             size="icon-micro"
             variant="ghost-muted"
-            aria-label="Copy file path"
+            aria-label={t("diffFilePathCopy.copyFilePath")}
             onClick={() => copyToClipboard(filePath, undefined)}
           />
         }
@@ -38,7 +41,7 @@ export function DiffFilePathCopyButton({ filePath }: { filePath: string }) {
         />
       </TooltipTrigger>
       <TooltipPopup>
-        <p>{isCopied ? "Copied" : "Copy path"}</p>
+        <p>{isCopied ? t("diffFilePathCopy.copied") : t("diffFilePathCopy.copyPath")}</p>
       </TooltipPopup>
     </Tooltip>
   );

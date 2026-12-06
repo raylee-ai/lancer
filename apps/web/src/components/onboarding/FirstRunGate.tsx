@@ -9,6 +9,8 @@ import {
   useClientSettings,
   useClientSettingsHydrationStatus,
 } from "../../hooks/useSettings";
+import { useDomainI18n } from "../../i18n";
+import { onboardingMessages } from "../../i18n/domains/onboarding";
 import { completeOnboarding } from "../../onboarding/firstRun";
 import {
   isFirstRunWorkspaceProvenanceAuthoritative,
@@ -187,17 +189,20 @@ function FirstRunRecovery({
   readonly reason: "settings" | "connection";
   readonly retrying?: boolean;
 }) {
+  const { t } = useDomainI18n(onboardingMessages);
   const settingsReadFailed = reason === "settings";
   return (
     <main className="flex h-dvh min-h-0 items-center justify-center bg-background px-6 text-foreground">
       <div className="flex max-w-sm flex-col items-center text-center">
         <h1 className="text-lg font-semibold">
-          {settingsReadFailed ? "Could not read settings" : "Still connecting"}
+          {settingsReadFailed
+            ? t("firstRun.settingsReadFailedTitle")
+            : t("firstRun.stillConnectingTitle")}
         </h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {settingsReadFailed
-            ? "Your saved settings could not be loaded."
-            : "Lancer could not confirm this workspace."}
+            ? t("firstRun.settingsReadFailedDescription")
+            : t("firstRun.stillConnectingDescription")}
         </p>
         <Button
           className="mt-5"
@@ -213,7 +218,7 @@ function FirstRunRecovery({
           }}
         >
           <RefreshIcon refreshing={retrying} />
-          {settingsReadFailed ? "Retry" : "Reload"}
+          {settingsReadFailed ? t("action.retry") : t("action.reload")}
         </Button>
       </div>
     </main>

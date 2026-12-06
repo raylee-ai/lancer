@@ -7,6 +7,8 @@ import type { SourceControlProviderKind } from "@lancer/contracts";
 import { FolderGit2Icon, LinkIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
+import { useDomainI18n } from "../i18n";
+import { commandPaletteMessages } from "../i18n/domains/commandPalette";
 import { sourceControlIcon } from "~/sourceControlPresentation";
 import { ITEM_ICON_CLASS } from "./CommandPalette.logic";
 import { CommandPaletteTitleIcon } from "./CommandPaletteResults";
@@ -80,6 +82,7 @@ export function NewProjectPublishHostPicker(props: {
   readonly value: SourceControlProviderKind;
   readonly onValueChange: (kind: SourceControlProviderKind) => void;
 }) {
+  const { t } = useDomainI18n(commandPaletteMessages);
   const [open, setOpen] = useState(false);
   return (
     <span
@@ -101,7 +104,7 @@ export function NewProjectPublishHostPicker(props: {
           if (kind !== null) props.onValueChange(kind);
         }}
       >
-        <SelectTrigger size="xs" variant="ghost" aria-label="Host for the new repository">
+        <SelectTrigger size="xs" variant="ghost" aria-label={t("addProject.hostAriaLabel")}>
           <SelectValue>
             {(kind: SourceControlProviderKind) => sourceControlClients.get(kind).label}
           </SelectValue>
@@ -127,6 +130,21 @@ export function NewProjectSummary(props: {
   readonly projectsRoot: string | null;
   readonly environmentLabel: string | null;
 }) {
+  const { t } = useDomainI18n(commandPaletteMessages);
+  const subtitle =
+    props.name.length > 0
+      ? props.environmentLabel === null
+        ? t("addProject.createsPath", { path: props.pathPreview })
+        : t("addProject.createsPathOn", {
+            path: props.pathPreview,
+            environment: props.environmentLabel,
+          })
+      : props.environmentLabel === null
+        ? t("addProject.goesInRoot", { root: props.projectsRoot ?? "" })
+        : t("addProject.goesInRootOn", {
+            root: props.projectsRoot ?? "",
+            environment: props.environmentLabel,
+          });
   return (
     <div className="p-2 pb-0">
       <div className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1.5">
@@ -135,14 +153,9 @@ export function NewProjectSummary(props: {
         </CommandPaletteTitleIcon>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-foreground text-sm">
-            {props.name.length > 0 ? props.name : "New project"}
+            {props.name.length > 0 ? props.name : t("addProject.newProject")}
           </span>
-          <span className="truncate text-muted-foreground/85 text-xs">
-            {props.name.length > 0
-              ? `Creates ${props.pathPreview}`
-              : `Goes in ${props.projectsRoot}`}
-            {props.environmentLabel === null ? null : ` on ${props.environmentLabel}`}
-          </span>
+          <span className="truncate text-muted-foreground/85 text-xs">{subtitle}</span>
         </span>
       </div>
     </div>
@@ -154,9 +167,12 @@ export function RemoteRepositorySummary(props: {
   readonly title: string;
   readonly description: string;
 }) {
+  const { t } = useDomainI18n(commandPaletteMessages);
   return (
     <div className="shrink-0 p-2 pb-0">
-      <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">Repository</div>
+      <div className="px-2 py-1.5 font-medium text-muted-foreground text-xs">
+        {t("addProject.repository")}
+      </div>
       <div className="flex min-h-8 items-center gap-2 rounded-sm px-2 py-1.5">
         <CommandPaletteTitleIcon>
           {remoteProjectSourceIcon(props.source, ITEM_ICON_CLASS)}

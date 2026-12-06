@@ -1,19 +1,23 @@
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { isElectron } from "../env";
+import { useDomainI18n } from "../i18n";
+import { onboardingMessages } from "../i18n/domains/onboarding";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
 export function NoActiveThreadState() {
+  const { t } = useDomainI18n(onboardingMessages);
+
   return (
     <SidebarInset className="h-dvh min-h-0 overflow-hidden overscroll-y-none">
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden bg-background">
         <WorkspacePageHeader electron={isElectron} className="border-b border-border">
           {isElectron ? (
-            <span className="text-xs text-muted-foreground/50">No active thread</span>
+            <span className="text-xs text-muted-foreground/50">{t("noActiveThread.header")}</span>
           ) : (
             <div className="flex items-center gap-2">
               <span className="text-sm font-medium text-foreground md:text-muted-foreground/60">
-                No active thread
+                {t("noActiveThread.header")}
               </span>
             </div>
           )}
@@ -22,10 +26,8 @@ export function NoActiveThreadState() {
         <Empty className="flex-1">
           <div className="w-full max-w-lg px-8 py-12">
             <EmptyHeader className="max-w-none">
-              <EmptyTitle>Pick a thread to continue</EmptyTitle>
-              <EmptyDescription>
-                Select an existing thread or create a new one to get started.
-              </EmptyDescription>
+              <EmptyTitle>{t("noActiveThread.title")}</EmptyTitle>
+              <EmptyDescription>{t("noActiveThread.description")}</EmptyDescription>
             </EmptyHeader>
           </div>
         </Empty>

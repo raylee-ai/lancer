@@ -9,6 +9,8 @@ import { useRef, useState } from "react";
 
 import { useProjects, useThreadShell } from "~/state/entities";
 import { usePullRequestLinking } from "~/hooks/usePullRequestLinking";
+import { useDomainI18n } from "~/i18n";
+import { p2Pr1Messages } from "~/i18n/domains/p2_pr_1";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { Atom } from "effect/reactivity";
 import { Button } from "../ui/button";
@@ -63,6 +65,7 @@ function LinkPullRequestDialog({
   projectId,
   onOpenChange,
 }: LinkPullRequestDialogProps) {
+  const { t } = useDomainI18n(p2Pr1Messages);
   const inputRef = useRef<HTMLInputElement>(null);
   const [reference, setReference] = useState("");
   const [dirty, setDirty] = useState(false);
@@ -103,7 +106,7 @@ function LinkPullRequestDialog({
     setPending(false);
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      setSubmitError(error instanceof Error ? error.message : "Could not link the pull request.");
+      setSubmitError(error instanceof Error ? error.message : t("linkDialog.submitError"));
       return;
     }
     onOpenChange(false);
@@ -112,9 +115,9 @@ function LinkPullRequestDialog({
   const validation = !dirty
     ? null
     : reference.trim().length === 0
-      ? "Paste a pull request URL or enter 123 / #123."
+      ? t("linkDialog.validationEmpty")
       : resolved === null
-        ? "Use a pull request URL, 123, or #123."
+        ? t("linkDialog.validationInvalid")
         : "error" in resolved
           ? resolved.error
           : null;
@@ -123,16 +126,13 @@ function LinkPullRequestDialog({
     <Dialog open={open} onOpenChange={(next) => (pending ? undefined : onOpenChange(next))}>
       <DialogPopup className="max-w-xl" initialFocus={inputRef}>
         <DialogHeader>
-          <DialogTitle>Link pull request</DialogTitle>
-          <DialogDescription>
-            Attach a pull request to this thread by its URL, or by its number for this thread's
-            repository.
-          </DialogDescription>
+          <DialogTitle>{t("linkDialog.title")}</DialogTitle>
+          <DialogDescription>{t("linkDialog.description")}</DialogDescription>
         </DialogHeader>
         <DialogPanel>
           <Input
             ref={inputRef}
-            placeholder="Pull request URL or #42"
+            placeholder={t("linkDialog.placeholder")}
             value={reference}
             onChange={(event) => {
               setDirty(true);
@@ -161,7 +161,7 @@ function LinkPullRequestDialog({
             onClick={() => onOpenChange(false)}
             disabled={pending}
           >
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             type="button"
@@ -169,7 +169,7 @@ function LinkPullRequestDialog({
             onClick={() => void submit()}
             disabled={pending || resolved === null || "error" in resolved}
           >
-            {pending ? "Linking..." : "Link"}
+            {pending ? t("linkDialog.linking") : t("linkDialog.link")}
           </Button>
         </DialogFooter>
       </DialogPopup>

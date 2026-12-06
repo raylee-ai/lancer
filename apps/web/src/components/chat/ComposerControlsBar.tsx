@@ -28,6 +28,8 @@ import {
 } from "./ComposerModelEffort";
 import type { useComposerProviderModel } from "./useComposerProviderModel";
 import { resolveComposerControlsOwnership } from "./composerControlsOwnership";
+import { useDomainI18n } from "../../i18n";
+import { chatMessages } from "../../i18n/domains/chat";
 
 /**
  * The composer footer controls: the model picker (which also holds effort, speed and
@@ -128,6 +130,7 @@ export function ComposerControlsBar(props: {
     modelPickerIconClassName,
     getModelDisabledReason,
   } = props;
+  const { t } = useDomainI18n(chatMessages);
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
   const {
     accessDisplay,
@@ -250,7 +253,9 @@ export function ComposerControlsBar(props: {
       className="shrink-0"
     >
       <CircleAlertIcon className="size-4" />
-      {providerSetupInstanceId ? "Open provider settings" : "No provider available"}
+      {providerSetupInstanceId
+        ? t("controls.openProviderSettings")
+        : t("controls.noProviderAvailable")}
     </ComposerControl>
   ) : (
     <>

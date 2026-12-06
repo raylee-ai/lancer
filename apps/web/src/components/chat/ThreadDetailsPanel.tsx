@@ -39,6 +39,8 @@ import {
   THREAD_DETAILS_PANEL_LABEL_CLASS,
 } from "./threadDetailsPanelStyles";
 import { Menu, MenuPopup } from "../ui/menu";
+import { useDomainI18n } from "../../i18n";
+import { p2ChatExt1Messages } from "../../i18n/domains/p2_chat_ext_1";
 
 const GitActionsControl = memo(BaseGitActionsControl);
 
@@ -87,6 +89,7 @@ interface ThreadDetailsPanelProps extends Pick<
 }
 
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
+  const { t } = useDomainI18n(p2ChatExt1Messages);
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const fileScripts = useLancerProjectFileScripts(
@@ -165,7 +168,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               {show.environment || show.openIn || show.scripts ? (
                 <ThreadDetailsSection
                   headingId="thread-details-workspace-heading"
-                  title="Workspace"
+                  title={t("threadDetails.workspace")}
                   separated={false}
                   showHeading={false}
                 >
@@ -215,7 +218,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               {props.gitCwd && (show.branch || show.git) ? (
                 <ThreadDetailsSection
                   headingId="thread-details-version-control-heading"
-                  title="Version Control"
+                  title={t("threadDetails.versionControl")}
                   showHeading={false}
                   separated={density === "full"}
                 >
@@ -278,7 +281,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 >
                   <SlidersHorizontalIcon className={THREAD_DETAILS_PANEL_ICON_CLASS} aria-hidden />
                   <span className={cn("ml-0.5", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
-                    Choose what to show
+                    {t("threadDetails.chooseWhatToShow")}
                   </span>
                 </ThreadDetailsControl>
               </div>

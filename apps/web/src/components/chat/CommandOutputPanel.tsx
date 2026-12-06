@@ -3,6 +3,9 @@ import type { EnvironmentId, ThreadId, TurnItemId } from "@lancer/contracts";
 import { TERMINAL_PALETTES, terminalOutputSpans } from "@lancer/shared/terminalOutput";
 import { useLayoutEffect, useRef } from "react";
 
+import { useDomainI18n } from "~/i18n";
+import { p2ChatExt2Messages } from "~/i18n/domains/p2_chat_ext_2";
+
 import { useTheme } from "../../hooks/useTheme";
 import { useServerConfigs } from "../../state/entities";
 import { orchestrationEnvironment } from "../../state/orchestration";
@@ -29,6 +32,7 @@ export function CommandOutputPanel(props: {
   readonly itemId: TurnItemId;
   readonly source?: TurnItemSource["commandOutput"] | undefined;
 }) {
+  const { t } = useDomainI18n(p2ChatExt2Messages);
   const input = { threadId: props.threadId, itemId: props.itemId };
   const { data, error } = useEnvironmentQuery<CommandOutputView, unknown>(
     props.source
@@ -47,16 +51,25 @@ export function CommandOutputPanel(props: {
   });
 
   if (text.length === 0) {
-    if (error) return <div className="text-destructive">Couldn&apos;t load output: {error}</div>;
-    if (data === null) return <div className="text-muted-foreground italic">Loading output…</div>;
-    return data.running ? null : <div className="text-muted-foreground italic">No output.</div>;
+    if (error)
+      return (
+        <div className="text-destructive">
+          {t("commandOutput.loadErrorPrefix")}
+          {error}
+        </div>
+      );
+    if (data === null)
+      return <div className="text-muted-foreground italic">{t("commandOutput.loading")}</div>;
+    return data.running ? null : (
+      <div className="text-muted-foreground italic">{t("commandOutput.empty")}</div>
+    );
   }
   // Parse after all hooks to preserve the text/theme compiler cache.
   const spans = terminalOutputSpans(text, TERMINAL_PALETTES[resolvedTheme]);
   return (
     <div>
       {data?.output.truncated ? (
-        <div className="text-muted-foreground italic">Earlier output not shown</div>
+        <div className="text-muted-foreground italic">{t("commandOutput.truncated")}</div>
       ) : null}
       <div
         ref={scrollRef}

@@ -17,6 +17,8 @@ import {
 import { ChevronDownIcon, MoreVertical, PlusIcon } from "lucide-react";
 
 import { cn, randomUUID } from "../../lib/utils";
+import { translateMessage, useDomainI18n } from "../../i18n";
+import { p2Settings3Messages } from "../../i18n/domains/p2_settings_3";
 import { deviceEnvironment } from "../../state/device";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
@@ -113,20 +115,38 @@ function hostStatus(
   state: DeviceServiceState | undefined,
   hostId: string,
 ): SourceStatus | undefined {
-  if (!state) return { tone: "pending", label: "Loading" };
+  if (!state) {
+    return {
+      tone: "pending",
+      label: translateMessage(p2Settings3Messages, "deviceSources.status.loading"),
+    };
+  }
   const status = state.hostStatuses[hostId];
   switch (status?.status) {
     case "ready": {
       const incomplete = incompleteListings(status);
       if (incomplete.length === 0) return undefined;
-      const list = incomplete.length > 1 ? "Device" : incomplete[0] === "ios" ? "iOS" : "Android";
-      return { tone: "warning", label: `${list} list may be incomplete`, detail: status.detail };
+      const label =
+        incomplete.length > 1
+          ? translateMessage(p2Settings3Messages, "deviceSources.status.deviceListIncomplete")
+          : translateMessage(p2Settings3Messages, "deviceSources.status.platformListIncomplete", {
+              platform: incomplete[0] === "ios" ? "iOS" : "Android",
+            });
+      return { tone: "warning", label, detail: status.detail };
     }
     case "installing":
     case "starting":
-      return { tone: "pending", label: "Starting", detail: status.detail };
+      return {
+        tone: "pending",
+        label: translateMessage(p2Settings3Messages, "deviceSources.status.starting"),
+        detail: status.detail,
+      };
     case "failed":
-      return { tone: "error", label: "Failed", detail: status.detail };
+      return {
+        tone: "error",
+        label: translateMessage(p2Settings3Messages, "deviceSources.status.failed"),
+        detail: status.detail,
+      };
     default:
       return undefined;
   }
@@ -143,6 +163,7 @@ export function DeviceSourcesSettings(props: {
   readonly supportsEas: boolean;
   readonly supportsSimlock: boolean;
 }) {
+  const { t } = useDomainI18n(p2Settings3Messages);
   const { scope, environments, connectedEnvironments, environment: primary } = useSettingsScope();
   const projectScope = scope.kind === "project" || scope.kind === "checkout";
   const update = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
@@ -189,7 +210,9 @@ export function DeviceSourcesSettings(props: {
       toastManager.add({
         type: "error",
         title: failedTitle,
-        description: `This connection cannot change settings on ${unwritable.map((patch) => name(patch.environmentId)).join(", ")}.`,
+        description: t("deviceSources.toast.cannotChangeSettings", {
+          environments: unwritable.map((patch) => name(patch.environmentId)).join(", "),
+        }),
       });
       return false;
     }
@@ -232,13 +255,13 @@ export function DeviceSourcesSettings(props: {
               ),
             },
           })),
-        remove ? "Device host not removed everywhere" : "Device host not saved everywhere",
+        remove ? t("deviceSources.toast.sshRemoveFailed") : t("deviceSources.toast.sshSaveFailed"),
       );
       if (saved) setEditing(null);
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: "Device host not saved",
+        title: t("deviceSources.toast.sshNotSaved"),
         description: error instanceof Error ? error.message : String(error),
       });
     }
@@ -262,7 +285,7 @@ export function DeviceSourcesSettings(props: {
           ),
         },
       })),
-      remove ? "EAS host not removed everywhere" : "EAS host not saved everywhere",
+      remove ? t("deviceSources.toast.easRemoveFailed") : t("deviceSources.toast.easSaveFailed"),
     );
     if (saved) setEditing(null);
   };
@@ -283,7 +306,7 @@ export function DeviceSourcesSettings(props: {
         environmentId: patch.environmentId,
         patch: { simlockDeviceHosts: patch.hosts },
       })),
-      "Simlock host not saved everywhere",
+      t("deviceSources.toast.simlockSaveFailed"),
     );
     if (saved) setEditing(null);
   };
@@ -295,7 +318,7 @@ export function DeviceSourcesSettings(props: {
           environmentId: environment.environmentId,
           patch: { simlockDeviceHosts: updateSimlockDeviceHosts(environment.hosts, host, true) },
         })),
-      "Simlock host not removed everywhere",
+      t("deviceSources.toast.simlockRemoveFailed"),
     );
 
   const [testing, setTesting] = useState<ReadonlySet<string>>(new Set());
@@ -313,16 +336,20 @@ export function DeviceSourcesSettings(props: {
     toastManager.add({
       type: failed.length ? "error" : "success",
       title: failed.length
-        ? `${host.label}: ${failed.length} of ${targets.length} environments failed`
-        : `${host.label}: connection checks passed`,
+        ? t("deviceSources.toast.sshCheckFailedTitle", {
+            label: host.label,
+            failed: failed.length,
+            total: targets.length,
+          })
+        : t("deviceSources.toast.sshCheckPassedTitle", { label: host.label }),
       description: failed.length
         ? failed
             .map((target) => {
               const result = checked[target.environmentId];
-              return `${target.label}: ${result?.status === "failed" ? result.error : "failed"}`;
+              return `${target.label}: ${result?.status === "failed" ? result.error : t("deviceSources.toast.sshCheckFailedFallback")}`;
             })
             .join("\n")
-        : "Connected or already available locally on each selected environment.",
+        : t("deviceSources.toast.sshCheckPassedDescription"),
     });
   };
 
@@ -332,12 +359,17 @@ export function DeviceSourcesSettings(props: {
   const rowActions = (onEdit: () => void, onRemove: () => void, extra?: ReactNode) => (
     <>
       <Button size="sm" variant="outline" disabled={disabled} onClick={onEdit}>
-        Edit
+        {t("common.edit")}
       </Button>
       <Menu>
         <MenuTrigger
           render={
-            <Button size="icon-sm" variant="ghost-muted" disabled={disabled} aria-label="More" />
+            <Button
+              size="icon-sm"
+              variant="ghost-muted"
+              disabled={disabled}
+              aria-label={t("common.more")}
+            />
           }
         >
           <MoreVertical />
@@ -345,7 +377,7 @@ export function DeviceSourcesSettings(props: {
         <MenuPopup align="end">
           {extra}
           <MenuItem variant="destructive" onClick={onRemove}>
-            Remove
+            {t("common.remove")}
           </MenuItem>
         </MenuPopup>
       </Menu>
@@ -357,11 +389,11 @@ export function DeviceSourcesSettings(props: {
   rows.push({
     key: "local",
     shared: false,
-    title: "Local simulators",
+    title: t("deviceSources.local.title"),
     description:
       members.length > 1
-        ? "Simulators and emulators installed on each environment's own machine."
-        : "Simulators and emulators installed on this environment's machine.",
+        ? t("deviceSources.local.descriptionMultiple")
+        : t("deviceSources.local.descriptionSingle"),
     environments: active.map((member) => {
       const local = member.state?.hosts.find((host) => host.kind === "local");
       const status = local ? hostStatus(member.state, local.id) : hostStatus(member.state, "");
@@ -375,7 +407,7 @@ export function DeviceSourcesSettings(props: {
             ? {
                 ...status,
                 action: {
-                  label: "Refresh",
+                  label: t("deviceSources.action.refresh"),
                   run: () => void list({ environmentId: member.environmentId, input: {} }),
                 },
               }
@@ -416,7 +448,7 @@ export function DeviceSourcesSettings(props: {
         if (!held)
           return { environmentId: member.environmentId, label: member.label, added: false };
         const status = testing.has(host.id)
-          ? ({ tone: "pending", label: "Testing connection" } as const)
+          ? ({ tone: "pending", label: t("deviceSources.status.testingConnection") } as const)
           : hostStatus(member.state, held.host.id);
         return {
           environmentId: member.environmentId,
@@ -427,8 +459,11 @@ export function DeviceSourcesSettings(props: {
             status?.tone === "error" && member.state?.supportsHostRetry
               ? {
                   ...status,
-                  label: "Can't connect",
-                  action: { label: "Retry", run: () => retry(member.environmentId, held.host.id) },
+                  label: t("deviceSources.status.cantConnect"),
+                  action: {
+                    label: t("common.retry"),
+                    run: () => retry(member.environmentId, held.host.id),
+                  },
                 }
               : status,
         };
@@ -437,7 +472,9 @@ export function DeviceSourcesSettings(props: {
         () =>
           setEditing({ kind: "ssh", host, original: host, ...(grouped ? {} : { only: holders }) }),
         () => void saveSsh(host, true, host, holders),
-        <MenuItem onClick={() => void testSsh(host)}>Test connection</MenuItem>,
+        <MenuItem onClick={() => void testSsh(host)}>
+          {t("deviceSources.action.testConnection")}
+        </MenuItem>,
       ),
     });
   }
@@ -524,7 +561,7 @@ export function DeviceSourcesSettings(props: {
       <MenuTrigger
         render={<Button size="sm" variant="outline" disabled={disabled || editing !== null} />}
       >
-        <PlusIcon className="size-3.5" /> Add source
+        <PlusIcon className="size-3.5" /> {t("deviceSources.addSource")}
         <ChevronDownIcon className="size-3.5" />
       </MenuTrigger>
       <MenuPopup align="end">
@@ -537,7 +574,7 @@ export function DeviceSourcesSettings(props: {
             })
           }
         >
-          Machine over SSH
+          {t("deviceSources.addMenu.ssh")}
         </MenuItem>
         {props.supportsEas ? (
           <MenuItem
@@ -551,7 +588,7 @@ export function DeviceSourcesSettings(props: {
               })
             }
           >
-            EAS Simulator
+            {t("deviceSources.addMenu.eas")}
           </MenuItem>
         ) : null}
         {props.supportsSimlock && simlockEnabled ? (
@@ -560,7 +597,7 @@ export function DeviceSourcesSettings(props: {
               setEditing({ kind: "simlock", host: newSimlockDeviceHost(randomUUID()), isNew: true })
             }
           >
-            Simlock pool (alpha)
+            {t("deviceSources.addMenu.simlock")}
           </MenuItem>
         ) : null}
       </MenuPopup>
@@ -568,7 +605,11 @@ export function DeviceSourcesSettings(props: {
   );
 
   return (
-    <SettingsSection id="device-sources" title="Device sources" headerAction={addMenu}>
+    <SettingsSection
+      id="device-sources"
+      title={t("deviceSources.sectionTitle")}
+      headerAction={addMenu}
+    >
       {rows.map((row) => (
         <DeviceSourceRow key={row.key} row={row} />
       ))}
@@ -630,6 +671,7 @@ function PlatformIcon(props: {
   row: SourceRow;
   known: ReadonlyArray<SourceEnvironment>;
 }) {
+  const { t } = useDomainI18n(p2Settings3Messages);
   const availability = (environment: SourceEnvironment) =>
     environment.platforms?.find((candidate) => candidate.platform === props.platform);
   const availableOn = props.known.filter((environment) => availability(environment)?.available);
@@ -656,7 +698,12 @@ function PlatformIcon(props: {
         render={
           <button
             type="button"
-            aria-label={`${props.row.title}: ${props.label} ${available ? "available" : "not available"}`}
+            aria-label={t(
+              available
+                ? "deviceSources.platform.ariaAvailable"
+                : "deviceSources.platform.ariaUnavailable",
+              { title: props.row.title, platform: props.label },
+            )}
             className={cn(
               "relative grid size-6 shrink-0 place-items-center rounded-md outline-hidden hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
               available ? "text-foreground" : "text-muted-foreground/45",
@@ -674,8 +721,14 @@ function PlatformIcon(props: {
       </PopoverTrigger>
       <PopoverPopup side="top" align="end" width="sm">
         <p className="text-sm font-medium">
-          {props.label}{" "}
-          {available ? (partial ? "available on some" : "available") : "not available"}
+          {t(
+            available
+              ? partial
+                ? "deviceSources.platform.availableOnSome"
+                : "deviceSources.platform.available"
+              : "deviceSources.platform.notAvailable",
+            { platform: props.label },
+          )}
         </p>
         {props.row.shared ? (
           <>
@@ -687,22 +740,26 @@ function PlatformIcon(props: {
                 {(
                   [
                     ...(uniform
-                      ? ([["Connected", connected]] as const)
+                      ? ([
+                          ["connected", t("deviceSources.platform.headingConnected"), connected],
+                        ] as const)
                       : ([
-                          ["Available", availableOn],
-                          ["Not available", unavailableOn],
+                          ["available", t("deviceSources.platform.headingAvailable"), availableOn],
+                          [
+                            "unavailable",
+                            t("deviceSources.platform.headingNotAvailable"),
+                            unavailableOn,
+                          ],
                         ] as const)),
-                    ["Not added", notAdded],
+                    ["notAdded", t("deviceSources.platform.headingNotAdded"), notAdded],
                   ] as const
-                ).map(([heading, environments]) =>
+                ).map(([kind, heading, environments]) =>
                   environments.length > 0 ? (
-                    <div key={heading}>
+                    <div key={kind}>
                       <dt className="text-muted-foreground">{heading}</dt>
                       {environments.map((environment) => {
                         const reason =
-                          heading === "Not available"
-                            ? availability(environment)?.reason
-                            : undefined;
+                          kind === "unavailable" ? availability(environment)?.reason : undefined;
                         return (
                           <dd key={environment.environmentId}>
                             <span className="block truncate">{environment.label}</span>
@@ -726,7 +783,9 @@ function PlatformIcon(props: {
                 <Fragment key={environment.environmentId}>
                   <dt className="text-muted-foreground">{environment.label}</dt>
                   <dd className={entry?.available ? "" : "text-muted-foreground"}>
-                    {entry?.available ? "Available" : (entry?.reason ?? "Not available")}
+                    {entry?.available
+                      ? t("deviceSources.platform.headingAvailable")
+                      : (entry?.reason ?? t("deviceSources.platform.headingNotAvailable"))}
                   </dd>
                 </Fragment>
               );
@@ -734,7 +793,7 @@ function PlatformIcon(props: {
           </dl>
         ) : !available ? (
           <p className="mt-1 text-xs text-muted-foreground">
-            {availability(props.known[0]!)?.reason ?? "Not set up on this machine."}
+            {availability(props.known[0]!)?.reason ?? t("deviceSources.platform.notSetUp")}
           </p>
         ) : null}
       </PopoverPopup>
@@ -743,6 +802,7 @@ function PlatformIcon(props: {
 }
 
 function DeviceSourceRow(props: { row: SourceRow }) {
+  const { t } = useDomainI18n(p2Settings3Messages);
   const { row } = props;
   const several = row.environments.length > 1;
   const issues = row.environments.filter(
@@ -780,7 +840,9 @@ function DeviceSourceRow(props: { row: SourceRow }) {
             </span>
             {environment.status.tone === "warning" && environment.status.detail ? (
               <Popover>
-                <PopoverTrigger render={<InlineButton />}>Details</PopoverTrigger>
+                <PopoverTrigger render={<InlineButton />}>
+                  {t("deviceSources.action.details")}
+                </PopoverTrigger>
                 <PopoverPopup side="bottom" align="start" width="lg" padding="compact">
                   <p className="whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
                     {environment.status.detail}

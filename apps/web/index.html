@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -12,6 +12,12 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
       (() => {
+        try {
+          const storedLocale = window.localStorage.getItem("lancer:ui-locale:v1");
+          if (storedLocale === "en" || storedLocale === "zh-CN") {
+            document.documentElement.lang = storedLocale;
+          }
+        } catch {}
         const LIGHT_BACKGROUND = "#ffffff";
         const DARK_BACKGROUND = "#000000";
         const CUSTOM_THEMES_STORAGE_KEY = "t3code:themes:v1";

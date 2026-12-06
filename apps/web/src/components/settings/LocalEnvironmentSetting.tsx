@@ -15,9 +15,12 @@ import { Spinner } from "../ui/spinner";
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
 import { searchableSetting } from "./settingsSearch";
+import { useDomainI18n } from "../../i18n";
+import { p2Settings2Messages } from "../../i18n/domains/p2_settings_2";
 
 // Toggling relaunches desktop; the switch reflects startup state.
 export function LocalEnvironmentSetting() {
+  const { t } = useDomainI18n(p2Settings2Messages);
   const setEnabled = window.desktopBridge?.setLocalEnvironmentEnabled;
   const [enabled] = useState(() => !isLocalEnvironmentDisabled());
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -31,7 +34,7 @@ export function LocalEnvironmentSetting() {
     try {
       await setEnabled(!enabled);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Couldn't change this setting.");
+      setError(cause instanceof Error ? cause.message : t("localEnv.errorFallback"));
       setIsUpdating(false);
     }
   };
@@ -40,17 +43,13 @@ export function LocalEnvironmentSetting() {
     <>
       <SettingsRow
         {...searchableSetting("local-environment")}
-        description={
-          enabled
-            ? "Run agents on this computer. Turn off to use Lancer only with remote environments."
-            : "Turned off. Agents only run in remote environments."
-        }
+        description={enabled ? t("localEnv.enabledDescription") : t("localEnv.disabledDescription")}
         control={
           <Switch
             checked={enabled}
             disabled={isUpdating}
             onCheckedChange={() => setConfirmOpen(true)}
-            aria-label="Local environment"
+            aria-label={t("localEnv.switchAriaLabel")}
           />
         }
       />
@@ -65,18 +64,16 @@ export function LocalEnvironmentSetting() {
         <AlertDialogPopup>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              {enabled ? "Turn off local environment?" : "Turn on local environment?"}
+              {enabled ? t("localEnv.turnOffTitle") : t("localEnv.turnOnTitle")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {enabled
-                ? "Lancer will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected."
-                : "Lancer will restart and start running a server on this computer again."}
+              {enabled ? t("localEnv.turnOffDescription") : t("localEnv.turnOnDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           {error ? <p className="px-6 pb-4 text-sm text-destructive">{error}</p> : null}
           <AlertDialogFooter>
             <AlertDialogClose disabled={isUpdating} render={<Button variant="outline" />}>
-              Cancel
+              {t("localEnv.cancel")}
             </AlertDialogClose>
             <Button
               variant={enabled ? "destructive" : "default"}
@@ -86,12 +83,12 @@ export function LocalEnvironmentSetting() {
               {isUpdating ? (
                 <>
                   <Spinner size="sm" />
-                  Restarting…
+                  {t("localEnv.restarting")}
                 </>
               ) : enabled ? (
-                "Restart and turn off"
+                t("localEnv.restartAndTurnOff")
               ) : (
-                "Restart and turn on"
+                t("localEnv.restartAndTurnOn")
               )}
             </Button>
           </AlertDialogFooter>

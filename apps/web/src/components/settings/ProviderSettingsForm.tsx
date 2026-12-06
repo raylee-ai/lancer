@@ -29,6 +29,9 @@ export type SettingsFormDefinition = Pick<ProviderClientDefinition, "settingsSch
   readonly driverKind?: ProviderClientDefinition["driverKind"];
 };
 import { SettingsRow } from "./settingsLayout";
+import { translateMessage, type UiLocale, useDomainI18n } from "../../i18n";
+import { p2Settings2Messages } from "../../i18n/domains/p2_settings_2";
+import { translateProviderMetaText } from "../../i18n/domains/providerMeta";
 
 export interface ProviderSettingsFieldModel {
   readonly key: string;
@@ -92,6 +95,7 @@ function readFieldBooleanDefault(
 export function deriveProviderSettingsFields(
   definition: SettingsFormDefinition,
   value?: unknown,
+  locale?: UiLocale,
 ): ReadonlyArray<ProviderSettingsFieldModel> {
   const isLocalAcp =
     definition.driverKind === "acpRegistry" &&
@@ -118,23 +122,60 @@ export function deriveProviderSettingsFields(
 
       const annotatedTitle = readFieldAnnotationString(fieldSchema, "title");
       const annotatedDescription = readFieldAnnotationString(fieldSchema, "description");
+      const localizedTitle = annotatedTitle
+        ? translateProviderMetaText(annotatedTitle, locale)
+        : titleizeFieldKey(key);
+      const localizedDescription =
+        annotatedDescription !== undefined
+          ? translateProviderMetaText(annotatedDescription, locale)
+          : undefined;
+      const localizedPlaceholder =
+        formAnnotation.placeholder !== undefined
+          ? translateProviderMetaText(formAnnotation.placeholder, locale)
+          : undefined;
+      const localizedOptions =
+        formAnnotation.control === "select" && formAnnotation.options
+          ? formAnnotation.options.map((option) => ({
+              ...option,
+              label: translateProviderMetaText(option.label, locale),
+            }))
+          : undefined;
       return [
         {
           key,
           control: formAnnotation.control ?? "text",
           label:
             isLocalAcp && key === "commandPath"
-              ? "Executable"
-              : (annotatedTitle ?? titleizeFieldKey(key)),
+              ? translateMessage(
+                  p2Settings2Messages,
+                  "providerForm.localAcp.executableLabel",
+                  undefined,
+                  locale,
+                )
+              : localizedTitle,
           ...(isLocalAcp && key === "commandPath"
-            ? { description: "Executable name or path on this environment." }
-            : annotatedDescription !== undefined
-              ? { description: annotatedDescription }
+            ? {
+                description: translateMessage(
+                  p2Settings2Messages,
+                  "providerForm.localAcp.executableDescription",
+                  undefined,
+                  locale,
+                ),
+              }
+            : localizedDescription !== undefined
+              ? { description: localizedDescription }
               : {}),
           ...(isLocalAcp && key === "commandPath"
-            ? { placeholder: "e.g. dsh" }
-            : formAnnotation.placeholder !== undefined
-              ? { placeholder: formAnnotation.placeholder }
+            ? {
+                placeholder: translateMessage(
+                  p2Settings2Messages,
+                  "providerForm.localAcp.executablePlaceholder",
+                  undefined,
+                  locale,
+                ),
+              }
+            : localizedPlaceholder !== undefined
+              ? { placeholder: localizedPlaceholder }
               : {}),
           clearWhenEmpty: formAnnotation.clearWhenEmpty ?? "omit",
           ...(isSecretSetting(fieldSchema) ? { secret: true } : {}),
@@ -142,9 +183,7 @@ export function deriveProviderSettingsFields(
           ...(formAnnotation.control === "switch"
             ? { defaultBooleanValue: readFieldBooleanDefault(fieldSchema) }
             : {}),
-          ...(formAnnotation.control === "select" && formAnnotation.options
-            ? { options: formAnnotation.options }
-            : {}),
+          ...(localizedOptions ? { options: localizedOptions } : {}),
         } satisfies ProviderSettingsFieldModel,
       ];
     });
@@ -210,6 +249,7 @@ function ProviderCommandArguments({
 }: Pick<ProviderSettingsFormProps, "value" | "onChange"> & {
   readonly managedReason: string | undefined;
 }) {
+  const { t } = useDomainI18n(p2Settings2Messages);
   const args = configuredCommandArgs(value);
   const [storedDraft, setDraft] = useState(() => seedRowsDraft(args, toCommandArgumentRows));
   const draft = reconcileRowsDraft(storedDraft, args, commandArgumentsEqual, toCommandArgumentRows);
@@ -226,8 +266,8 @@ function ProviderCommandArguments({
 
   return (
     <SettingsRow
-      title="Arguments"
-      description="One literal argument per row, in launch order."
+      title={t("providerForm.arguments.title")}
+      description={t("providerForm.arguments.description")}
       managed={managedReason}
       control={
         <Button
@@ -237,7 +277,7 @@ function ProviderCommandArguments({
           onClick={() => updateArguments([...rows, makeCommandArgumentDraftRow("")])}
         >
           <PlusIcon />
-          Add argument
+          {t("providerForm.arguments.add")}
         </Button>
       }
     >
@@ -261,7 +301,7 @@ function ProviderCommandArguments({
                       ),
                     )
                   }
-                  aria-label={`Argument ${index + 1}`}
+                  aria-label={t("providerForm.arguments.itemAriaLabel", { index: index + 1 })}
                   spellCheck={false}
                 />
                 <Button
@@ -271,7 +311,7 @@ function ProviderCommandArguments({
                   onClick={() =>
                     updateArguments(rows.filter((current) => current.id !== argument.id))
                   }
-                  aria-label={`Remove argument ${index + 1}`}
+                  aria-label={t("providerForm.arguments.removeAriaLabel", { index: index + 1 })}
                 >
                   <XIcon />
                 </Button>
@@ -355,6 +395,7 @@ function SecretSettingsControl({
   readonly environmentId: EnvironmentId;
   readonly onChange: ProviderSettingsFormProps["onChange"];
 }) {
+  const { t } = useDomainI18n(p2Settings2Messages);
   const sources = useSecretSources(environmentId);
   const saved =
     value !== null && typeof value === "object"
@@ -384,7 +425,7 @@ function SecretSettingsControl({
           size="icon-sm"
           variant="ghost-destructive"
           onClick={() => onChange(nextProviderConfigWithFieldValue(value, field, ""))}
-          aria-label={`Clear ${field.label}`}
+          aria-label={t("providerForm.clearFieldAriaLabel", { label: field.label })}
         >
           <XIcon className="size-3.5" />
         </Button>
@@ -463,6 +504,7 @@ function ProviderSettingsFieldRow({
   managedReason,
   environmentId,
 }: ProviderSettingsFieldRowProps) {
+  const { t } = useDomainI18n(p2Settings2Messages);
   const inputId = `${idPrefix}-${field.key}`;
   const descriptionClassName =
     variant === "dialog"
@@ -534,7 +576,7 @@ function ProviderSettingsFieldRow({
               size="icon-sm"
               variant="ghost-destructive"
               onClick={() => onChange(nextProviderConfigWithFieldValue(value, field, ""))}
-              aria-label={`Clear ${field.label}`}
+              aria-label={t("providerForm.clearFieldAriaLabel", { label: field.label })}
             >
               <XIcon className="size-3.5" />
             </Button>
@@ -678,7 +720,8 @@ export function ProviderSettingsForm({
   managed,
   environmentId,
 }: ProviderSettingsFormProps) {
-  const fields = deriveProviderSettingsFields(definition, value);
+  const { locale } = useDomainI18n(p2Settings2Messages);
+  const fields = deriveProviderSettingsFields(definition, value, locale);
   const isLocalAcp =
     definition.driverKind === "acpRegistry" &&
     readProviderConfigString(value, "source") === "local";

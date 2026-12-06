@@ -10,6 +10,8 @@ import type {
 } from "@lancer/contracts";
 import { scopedThreadKey } from "@lancer/client-runtime/environment";
 import { lazy, Suspense, type ComponentProps } from "react";
+import { useDomainI18n } from "~/i18n";
+import { workspaceMessages } from "~/i18n/domains/workspace";
 import SideChatPane from "./SideChatPane";
 import type { ComposerImageAttachment, DraftId } from "../../composerDraftStore";
 import type { ShortcutMatchContext } from "../../keybindings";
@@ -85,6 +87,7 @@ function SelectedRightPanelSurfaceContent(props: {
   readonly files: RightPanelFileProps;
   readonly sideChatParentPanel: SideChatParentPanel;
 }) {
+  const { t } = useDomainI18n(workspaceMessages);
   const { surface, threadRef, visible, onCloseSurface } = props;
   if (surface === null) return null;
   switch (surface.kind) {
@@ -130,8 +133,8 @@ function SelectedRightPanelSurfaceContent(props: {
       if (!pullRequest.supported) {
         return (
           <PullRequestsUnavailableState
-            title="Pull requests unavailable"
-            error="Update this environment's Lancer server to browse pull requests."
+            title={t("tabs.pullRequestsUnavailableTitle")}
+            error={t("tabs.pullRequestsUnavailableError")}
           />
         );
       }
@@ -250,6 +253,7 @@ export function RightPanelSurfaceContent(
     readonly onShowGitTreeSource: (source: GitTreeSource) => boolean;
   },
 ) {
+  const { t } = useDomainI18n(workspaceMessages);
   const treeVisible = props.surface?.kind === "gittree";
   return (
     <>
@@ -266,7 +270,7 @@ export function RightPanelSurfaceContent(
             />
           </Suspense>
         ) : (
-          <p className="p-4 text-muted-foreground">Task history begins with your first message.</p>
+          <p className="p-4 text-muted-foreground">{t("tabs.taskHistoryBegins")}</p>
         )}
       </div>
       <SelectedRightPanelSurfaceContent {...props} />

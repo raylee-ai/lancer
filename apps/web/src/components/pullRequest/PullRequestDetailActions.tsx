@@ -8,6 +8,8 @@ import { CheckIcon, ChevronDownIcon, FolderGit2Icon, GitBranchIcon, PlayIcon } f
 import type { ReactNode } from "react";
 
 import { AnimatedWidth } from "~/components/AnimatedWidth";
+import { useDomainI18n } from "~/i18n";
+import { p2Pr2Messages } from "~/i18n/domains/p2_pr_2";
 import { cn } from "~/lib/utils";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { Badge } from "../ui/badge";
@@ -94,6 +96,10 @@ export function PullRequestCheckoutMenu({
   /** The host's word for a change request, as in "pull request". */
   term: string;
 }) {
+  const { t } = useDomainI18n(p2Pr2Messages);
+  const checkOutLabel = handoff?.startsWith("checkout")
+    ? t("detailActions.checkingOut")
+    : t("detailActions.checkOut");
   return (
     <Menu>
       <Tooltip>
@@ -102,39 +108,33 @@ export function PullRequestCheckoutMenu({
             <MenuTrigger
               disabled={handoff !== null || checkoutRoot === null}
               render={
-                <Button
-                  size="xs"
-                  variant="outline"
-                  aria-label={handoff?.startsWith("checkout") ? "Checking out..." : "Check out"}
-                >
+                <Button size="xs" variant="outline" aria-label={checkOutLabel}>
                   <GitBranchIcon aria-hidden className="size-3.5" />
-                  <span className="@max-[35rem]/pr-header:hidden">
-                    {handoff?.startsWith("checkout") ? "Checking out..." : "Check out"}
-                  </span>
+                  <span className="@max-[35rem]/pr-header:hidden">{checkOutLabel}</span>
                   <ChevronDownIcon aria-hidden className="size-3.5 text-muted-foreground" />
                 </Button>
               }
             />
           }
         />
-        <TooltipPopup>Check out this {term}</TooltipPopup>
+        <TooltipPopup>{t("detailActions.checkOutTooltip", { term })}</TooltipPopup>
       </Tooltip>
       <MenuPopup align="end" side="bottom">
         <MenuItem disabled={!canPrepareWorktree} onClick={() => onCheckout("worktree")}>
           <GitBranchIcon className="mt-1 size-3.5 shrink-0 self-start" />
           <span className="flex min-w-0 flex-col">
-            <span>In a separate worktree</span>
+            <span>{t("detailActions.separateWorktree")}</span>
             <span className="text-xs text-muted-foreground">
-              Its own folder and thread. Nothing you have open moves.
+              {t("detailActions.separateWorktreeDescription")}
             </span>
           </span>
         </MenuItem>
         <MenuItem disabled={!canCheckoutHere} onClick={() => onCheckout("local")}>
           <FolderGit2Icon className="mt-1 size-3.5 shrink-0 self-start" />
           <span className="flex min-w-0 flex-col">
-            <span>In this repository</span>
+            <span>{t("detailActions.inThisRepository")}</span>
             <span className="text-xs text-muted-foreground">
-              Switches the branch you are working in.
+              {t("detailActions.inThisRepositoryDescription")}
             </span>
           </span>
         </MenuItem>
@@ -160,6 +160,9 @@ export function PullRequestResolveConflictsButton({
   unavailable: boolean;
   onResolve: () => void;
 }) {
+  const { t } = useDomainI18n(p2Pr2Messages);
+  const label =
+    handoff === "conflicts" ? t("common.preparing") : t("detailActions.resolveConflicts");
   return (
     <Tooltip>
       <TooltipTrigger
@@ -170,19 +173,15 @@ export function PullRequestResolveConflictsButton({
               variant="destructive-outline"
               disabled={handoff !== null || unavailable}
               onClick={onResolve}
-              aria-label={handoff === "conflicts" ? "Preparing..." : "Resolve conflicts"}
+              aria-label={label}
             >
               <PullRequestGlyph.conflicting aria-hidden className="size-3.5" />
-              <span className="@max-[30rem]/pr-header:hidden">
-                {handoff === "conflicts" ? "Preparing..." : "Resolve conflicts"}
-              </span>
+              <span className="@max-[30rem]/pr-header:hidden">{label}</span>
             </Button>
           </span>
         }
       />
-      <TooltipPopup side="top">
-        {handoff === "conflicts" ? "Preparing..." : "Resolve conflicts"}
-      </TooltipPopup>
+      <TooltipPopup side="top">{label}</TooltipPopup>
     </Tooltip>
   );
 }
@@ -215,8 +214,21 @@ export function PullRequestPrimaryAction({
   perform: PerformPullRequestAction;
   resolveConflicts: ReactNode;
 }) {
+  const { t } = useDomainI18n(p2Pr2Messages);
   const inlineConfirm = useInlineActionConfirm(pullRequestKey);
   const actionPending = pendingAction !== null;
+  const enableAutoMergeLabel =
+    pendingAction === "enable-auto-merge"
+      ? t("detailActions.enabling")
+      : inlineConfirm.isArmed("enable-auto-merge")
+        ? t("detailActions.confirmAutoMerge")
+        : pendingAutoMergeLabel;
+  const mergeLabel =
+    pendingAction === "merge"
+      ? t("detailActions.merging")
+      : inlineConfirm.isArmed("merge")
+        ? t("detailActions.confirmMerge")
+        : selectedMergeMethodLabel;
   return (
     <>
       {autoMergeArmed && primaryAction !== "auto-merge-armed" ? (
@@ -230,7 +242,7 @@ export function PullRequestPrimaryAction({
             }
           />
           <TooltipPopup side="top">
-            {armedAutoMergeLabel}: the host will merge this on its own once its requirements are met
+            {t("detailActions.autoMergeArmedTooltip", { label: armedAutoMergeLabel })}
           </TooltipPopup>
         </Tooltip>
       ) : null}
@@ -246,15 +258,17 @@ export function PullRequestPrimaryAction({
                   variant="default"
                   disabled={actionPending}
                   onClick={() => void perform("ready")}
-                  aria-label="Ready for review"
+                  aria-label={t("detailActions.readyForReview")}
                 >
                   <PullRequestGlyph.pullRequest aria-hidden className="size-3.5" />
-                  <span className="@max-[30rem]/pr-header:hidden">Ready for review</span>
+                  <span className="@max-[30rem]/pr-header:hidden">
+                    {t("detailActions.readyForReview")}
+                  </span>
                 </Button>
               </span>
             }
           />
-          <TooltipPopup side="top">Ready for review</TooltipPopup>
+          <TooltipPopup side="top">{t("detailActions.readyForReview")}</TooltipPopup>
         </Tooltip>
       ) : primaryAction === "enable-auto-merge" ? (
         <Tooltip>
@@ -273,13 +287,7 @@ export function PullRequestPrimaryAction({
                         () => void perform("enable-auto-merge", selectedMergeMethod),
                       )
                     : {})}
-                  aria-label={
-                    pendingAction === "enable-auto-merge"
-                      ? "Enabling..."
-                      : inlineConfirm.isArmed("enable-auto-merge")
-                        ? "Confirm auto-merge?"
-                        : pendingAutoMergeLabel
-                  }
+                  aria-label={enableAutoMergeLabel}
                 >
                   {inlineConfirm.isArmed("enable-auto-merge") ? (
                     <CheckIcon aria-hidden className="size-3.5" />
@@ -291,27 +299,14 @@ export function PullRequestPrimaryAction({
                       <span aria-hidden className="invisible col-start-1 row-start-1">
                         {pendingAutoMergeLabel}
                       </span>
-                      <span className="col-start-1 row-start-1">
-                        {pendingAction === "enable-auto-merge"
-                          ? "Enabling..."
-                          : inlineConfirm.isArmed("enable-auto-merge")
-                            ? "Confirm auto-merge?"
-                            : pendingAutoMergeLabel}
-                      </span>
+                      <span className="col-start-1 row-start-1">{enableAutoMergeLabel}</span>
                     </span>
                   </AnimatedWidth>
                 </Button>
               </span>
             }
           />
-          <TooltipPopup side="top">
-            {mergeBlockedReason ??
-              (pendingAction === "enable-auto-merge"
-                ? "Enabling..."
-                : inlineConfirm.isArmed("enable-auto-merge")
-                  ? "Confirm auto-merge?"
-                  : pendingAutoMergeLabel)}
-          </TooltipPopup>
+          <TooltipPopup side="top">{mergeBlockedReason ?? enableAutoMergeLabel}</TooltipPopup>
         </Tooltip>
       ) : primaryAction === "auto-merge-armed" ? (
         <Tooltip>
@@ -324,7 +319,7 @@ export function PullRequestPrimaryAction({
             }
           />
           <TooltipPopup side="top">
-            {armedAutoMergeLabel}: the host will merge this on its own once its requirements are met
+            {t("detailActions.autoMergeArmedTooltip", { label: armedAutoMergeLabel })}
           </TooltipPopup>
         </Tooltip>
       ) : primaryAction === "merge" ? (
@@ -341,13 +336,7 @@ export function PullRequestPrimaryAction({
                   {...(mergeBlockedReason === null
                     ? inlineConfirm.props("merge", () => void perform("merge", selectedMergeMethod))
                     : {})}
-                  aria-label={
-                    pendingAction === "merge"
-                      ? "Merging..."
-                      : inlineConfirm.isArmed("merge")
-                        ? "Confirm merge?"
-                        : selectedMergeMethodLabel
-                  }
+                  aria-label={mergeLabel}
                 >
                   {inlineConfirm.isArmed("merge") ? (
                     <CheckIcon aria-hidden className="size-3.5" />
@@ -359,27 +348,14 @@ export function PullRequestPrimaryAction({
                       <span aria-hidden className="invisible col-start-1 row-start-1">
                         {selectedMergeMethodLabel}
                       </span>
-                      <span className="col-start-1 row-start-1">
-                        {pendingAction === "merge"
-                          ? "Merging..."
-                          : inlineConfirm.isArmed("merge")
-                            ? "Confirm merge?"
-                            : selectedMergeMethodLabel}
-                      </span>
+                      <span className="col-start-1 row-start-1">{mergeLabel}</span>
                     </span>
                   </AnimatedWidth>
                 </Button>
               </span>
             }
           />
-          <TooltipPopup side="top">
-            {mergeBlockedReason ??
-              (pendingAction === "merge"
-                ? "Merging..."
-                : inlineConfirm.isArmed("merge")
-                  ? "Confirm merge?"
-                  : selectedMergeMethodLabel)}
-          </TooltipPopup>
+          <TooltipPopup side="top">{mergeBlockedReason ?? mergeLabel}</TooltipPopup>
         </Tooltip>
       ) : (primaryAction === "merged" || primaryAction === "closed") &&
         statePresentation !== null ? (
@@ -403,8 +379,15 @@ export function PullRequestApproveWorkflowsButton({
   pendingAction: PullRequestAction | null;
   perform: PerformPullRequestAction;
 }) {
+  const { t } = useDomainI18n(p2Pr2Messages);
   const inlineConfirm = useInlineActionConfirm(pullRequestKey);
   const actionPending = pendingAction !== null;
+  const label =
+    pendingAction === "approve-workflows"
+      ? t("detailActions.approving")
+      : inlineConfirm.isArmed("approve-workflows")
+        ? t("detailActions.confirmApprove")
+        : t("detailActions.approveWorkflows");
   return (
     <Tooltip>
       <TooltipTrigger
@@ -415,41 +398,23 @@ export function PullRequestApproveWorkflowsButton({
               variant="warning-outline"
               disabled={actionPending}
               {...inlineConfirm.props("approve-workflows", () => void perform("approve-workflows"))}
-              aria-label={
-                pendingAction === "approve-workflows"
-                  ? "Approving..."
-                  : inlineConfirm.isArmed("approve-workflows")
-                    ? "Confirm approve?"
-                    : "Approve workflows to run"
-              }
+              aria-label={label}
             >
               <PlayIcon aria-hidden className="size-3.5" />
               <span className="inline-grid">
                 <span aria-hidden className="invisible col-start-1 row-start-1">
-                  Approve workflows to run
+                  {t("detailActions.approveWorkflows")}
                 </span>
                 <span aria-hidden className="invisible col-start-1 row-start-1">
-                  Confirm approve?
+                  {t("detailActions.confirmApprove")}
                 </span>
-                <span className="col-start-1 row-start-1">
-                  {pendingAction === "approve-workflows"
-                    ? "Approving..."
-                    : inlineConfirm.isArmed("approve-workflows")
-                      ? "Confirm approve?"
-                      : "Approve workflows to run"}
-                </span>
+                <span className="col-start-1 row-start-1">{label}</span>
               </span>
             </Button>
           </span>
         }
       />
-      <TooltipPopup side="top">
-        {pendingAction === "approve-workflows"
-          ? "Approving..."
-          : inlineConfirm.isArmed("approve-workflows")
-            ? "Confirm approve?"
-            : "Approve workflows to run"}
-      </TooltipPopup>
+      <TooltipPopup side="top">{label}</TooltipPopup>
     </Tooltip>
   );
 }

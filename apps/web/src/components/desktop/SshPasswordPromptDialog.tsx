@@ -6,6 +6,8 @@ import { useId, useRef, useState, useSyncExternalStore } from "react";
 
 import { useDeadlinePassed } from "../../hooks/useDeadline";
 import { useNowSecond } from "../../hooks/useNowSecond";
+import { translateMessage, useDomainI18n } from "~/i18n";
+import { p2CloudGuestMessages } from "~/i18n/domains/p2_cloud_guest";
 
 import { Button } from "../ui/button";
 import {
@@ -28,9 +30,12 @@ function formatRemainingSeconds(seconds: number): string {
 }
 
 function getPromptErrorMessage(error: unknown): string {
-  const message = error instanceof Error ? error.message : "SSH verification prompt failed.";
+  const message =
+    error instanceof Error
+      ? error.message
+      : translateMessage(p2CloudGuestMessages, "sshPrompt.failed");
   return message.includes("expired") || message.includes("no longer pending")
-    ? "This SSH verification prompt expired. Try connecting again."
+    ? translateMessage(p2CloudGuestMessages, "sshPrompt.expiredMessage")
     : message;
 }
 
@@ -83,6 +88,7 @@ function ActiveSshPasswordPrompt({
 }: {
   readonly request: DesktopSshPasswordPromptRequest;
 }) {
+  const { t } = useDomainI18n(p2CloudGuestMessages);
   const [password, setPassword] = useState("");
   const [isResponding, setIsResponding] = useState(false);
   const [responseError, setResponseError] = useState<string | null>(null);
@@ -101,9 +107,7 @@ function ActiveSshPasswordPrompt({
   const remainingSeconds = remainingMs === null ? null : Math.ceil(remainingMs / 1_000);
   const remainingLabel =
     remainingSeconds === null ? null : formatRemainingSeconds(remainingSeconds);
-  const visibleResponseError = isExpired
-    ? "This SSH verification prompt expired. Try connecting again."
-    : responseError;
+  const visibleResponseError = isExpired ? t("sshPrompt.expiredMessage") : responseError;
 
   const respond = async (nextPassword: string | null) => {
     if (isRespondingRef.current) {
@@ -112,7 +116,7 @@ function ActiveSshPasswordPrompt({
 
     const requestId = request.requestId;
     if (nextPassword !== null && isExpired) {
-      setResponseError("This SSH verification prompt expired. Try connecting again.");
+      setResponseError(t("sshPrompt.expiredMessage"));
       return;
     }
 
@@ -156,11 +160,11 @@ function ActiveSshPasswordPrompt({
     >
       <DialogPopup className="max-w-md" initialFocus={inputRef} showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>SSH verification required</DialogTitle>
+          <DialogTitle>{t("sshPrompt.title")}</DialogTitle>
           <DialogDescription>
-            Enter the password or verification code required by <code>{target}</code>. Lancer passes
-            your response to the local SSH process and keeps it in memory to reuse for this host.
-            Lancer does not write it to disk.
+            {t("sshPrompt.descriptionPrefix")}
+            <code>{target}</code>
+            {t("sshPrompt.descriptionSuffix")}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel scrollFade={false}>
@@ -183,7 +187,7 @@ function ActiveSshPasswordPrompt({
                         : "shrink-0 text-xs text-muted-foreground"
                     }
                   >
-                    {isExpired ? "Expired" : remainingLabel}
+                    {isExpired ? t("sshPrompt.expiredBadge") : remainingLabel}
                   </span>
                 ) : null}
               </div>
@@ -200,19 +204,16 @@ function ActiveSshPasswordPrompt({
             {visibleResponseError ? (
               <p className="text-sm text-destructive">{visibleResponseError}</p>
             ) : (
-              <p className="text-sm text-muted-foreground">
-                SSH keys may replace a password, but your server can still require a verification
-                code.
-              </p>
+              <p className="text-sm text-muted-foreground">{t("sshPrompt.keyHint")}</p>
             )}
           </form>
         </DialogPanel>
         <DialogFooter>
           <Button disabled={isResponding} type="button" variant="outline" onClick={cancelPrompt}>
-            {isExpired ? "Dismiss" : "Cancel"}
+            {isExpired ? t("common.dismiss") : t("common.cancel")}
           </Button>
           <Button disabled={isResponding || isExpired} form={formId} type="submit">
-            Continue
+            {t("common.continue")}
           </Button>
         </DialogFooter>
       </DialogPopup>

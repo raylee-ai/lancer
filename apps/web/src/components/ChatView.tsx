@@ -46,6 +46,8 @@ import { visibleThreadPullRequests } from "@lancer/shared/threadPullRequests";
 import type { UsageLimitSourceSnapshots } from "@lancer/contracts";
 import { feedbackBannerItem } from "./chat/ComposerFeedback";
 import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
+import { useDomainI18n } from "../i18n";
+import { chatMessages } from "../i18n/domains/chat";
 import { armFreshSession, disarmFreshSession, useFreshSessionArmed } from "./chat/freshSessionArms";
 import { useUsageLimitsPanel } from "./chat/useUsageLimitsPanel";
 import { useWorktreeSetup } from "./chat/useWorktreeSetup";
@@ -421,6 +423,7 @@ export default function ChatView(props: ChatViewProps) {
     forceExpandedMobileComposer = false,
     embedded: parentPanel,
   } = props;
+  const { t, locale } = useDomainI18n(chatMessages);
   const embedded = parentPanel !== undefined;
   const canOperateThread = useEnvironmentScope(environmentId, AuthOrchestrationOperateScope);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
@@ -622,8 +625,8 @@ export default function ChatView(props: ChatViewProps) {
     if (!inserted) {
       toastManager.add({
         type: "warning",
-        title: "The composer is not ready",
-        description: "Try citing the selection after the connection or pending input is resolved.",
+        title: t("chatView.composerNotReadyTitle"),
+        description: t("chatView.composerNotReadyDescription"),
       });
     }
     return inserted;
@@ -705,8 +708,8 @@ export default function ChatView(props: ChatViewProps) {
   ] = useState<Record<string, boolean>>({});
   const gitTreeNavigation = useRef<GitTreeNavigator | null>(null);
   const legendListRef = useRef<LegendListRef | null>(null);
-  const conversationArea = workspaceAreaProps("conversation", 1, "Conversation");
-  const composerArea = workspaceAreaProps("composer", 2, "Message input");
+  const conversationArea = workspaceAreaProps("conversation", 1, t("chatView.areaConversation"));
+  const composerArea = workspaceAreaProps("composer", 2, t("chatView.areaMessageInput"));
   const [composerOverlayElement, setComposerOverlayElement] = useState<HTMLDivElement | null>(null);
   const [composerTimelineInset, setComposerTimelineInset] = useState(0);
   const composerTimelineInsetRef = useRef(0);
@@ -865,7 +868,7 @@ export default function ChatView(props: ChatViewProps) {
   const sideChatParent = useQuietThreadShell(sideChatParentRef);
   const parentThreadLink = (() => {
     if (sideChatParentRef !== null) {
-      const title = sideChatParent?.title ?? "Parent thread";
+      const title = sideChatParent?.title ?? t("chatView.parentThread");
       // Embedded, the parent is the view around it.
       if (embedded) return { title, sideChat: true };
       return {
@@ -881,7 +884,7 @@ export default function ChatView(props: ChatViewProps) {
     }
     if (parentSubagentThreadRef !== null) {
       return {
-        title: parentSubagentThread?.title ?? "Parent thread",
+        title: parentSubagentThread?.title ?? t("chatView.parentThread"),
         open: (): void => {
           void navigate({
             to: "/$environmentId/$threadId",
@@ -914,7 +917,7 @@ export default function ChatView(props: ChatViewProps) {
       ? null
       : {
           threadId: parentSubagentThreadRef.threadId,
-          title: parentSubagentThread?.title ?? "Parent thread",
+          title: parentSubagentThread?.title ?? t("chatView.parentThread"),
         };
   const threadError = isServerThread
     ? (localServerError ?? serverRuntime?.lastError ?? null)
@@ -1457,7 +1460,7 @@ export default function ChatView(props: ChatViewProps) {
   const downloadFileAttachment = async (attachment: ChatFileAttachment) => {
     const connection = readPreparedConnection(environmentId);
     if (!connection) {
-      toastManager.add({ type: "error", title: "The environment is not connected." });
+      toastManager.add({ type: "error", title: t("chatView.environmentNotConnected") });
       return;
     }
 
@@ -1475,8 +1478,8 @@ export default function ChatView(props: ChatViewProps) {
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: "Could not download " + attachment.name,
-        description: error instanceof Error ? error.message : "The attachment is unavailable.",
+        title: t("chatView.downloadFailedTitle", { name: attachment.name }),
+        description: error instanceof Error ? error.message : t("chatView.attachmentUnavailable"),
       });
     }
   };
@@ -1810,7 +1813,7 @@ export default function ChatView(props: ChatViewProps) {
       const error = squashAtomCommandFailure(result);
       setThreadError(
         activeThread.id,
-        error instanceof Error ? error.message : "Failed to interrupt the current turn.",
+        error instanceof Error ? error.message : t("chatView.interruptFailed"),
       );
     }
   };
@@ -1836,8 +1839,8 @@ export default function ChatView(props: ChatViewProps) {
     if (prompt !== null && !composer.insertTextAtEnd(prompt, { ensureLeadingBoundary: true })) {
       toastManager.add({
         type: "error",
-        title: "Unable to add to chat",
-        description: "The composer is busy; try again once it is ready.",
+        title: t("composer.unableToAddToChatTitle"),
+        description: t("composer.busyRetryDescription"),
       });
       return;
     }
@@ -1846,7 +1849,7 @@ export default function ChatView(props: ChatViewProps) {
   const insertArtifactTemplateStable = useStableCallback(insertArtifactTemplate);
   const sendAppMessage = async (text: string) => {
     if (!isServerThread || activeThreadId === null) {
-      throw new Error("Messages from apps need a started thread.");
+      throw new Error(t("chatView.appMessageNeedsThread"));
     }
     const result = await startThreadTurn({
       environmentId,
@@ -1860,7 +1863,7 @@ export default function ChatView(props: ChatViewProps) {
     });
     if (result._tag === "Failure") {
       const error = squashAtomCommandFailure(result);
-      throw error instanceof Error ? error : new Error("Could not send the app's message.");
+      throw error instanceof Error ? error : new Error(t("chatView.appMessageSendFailed"));
     }
   };
   const sendAppMessageStable = useStableCallback(sendAppMessage);
@@ -2598,7 +2601,7 @@ export default function ChatView(props: ChatViewProps) {
     // An approval's feedback goes to that approval; the armed session waits for the next message.
     const freshSessionItems =
       freshSessionAvailable && freshSessionArmed && activePendingApproval === null
-        ? [freshSessionBannerItem(() => disarmFreshSession(routeThreadKey))]
+        ? [freshSessionBannerItem(() => disarmFreshSession(routeThreadKey), locale)]
         : [];
     if (!localCheckoutBranchMismatch || !showBranchMismatchBanner || !activeBranchMismatchKey) {
       return [
@@ -2779,21 +2782,21 @@ export default function ChatView(props: ChatViewProps) {
   // Main-thread surfaces show this reason; `/side` sent anyway gets it as a toast.
   const sideChatDisabledReason =
     activeThread?.lineage.sideChat === true
-      ? "Side chats cannot start side chats."
+      ? t("chatView.sideChatNested")
       : isSubagentThread
-        ? "Subagent threads cannot start side chats."
+        ? t("chatView.sideChatSubagent")
         : serverConfig === null
-          ? "Side chats are not ready yet. Try again in a moment."
+          ? t("chatView.sideChatNotReady")
           : serverConfig.environment.capabilities.sideChats !== true
-            ? "Update this environment's Lancer server to use side chats."
+            ? t("chatView.sideChatUpdateServer")
             : sideChatsOffered && !isServerThread
-              ? "Side chats start after the first message."
+              ? t("chatView.sideChatAfterFirstMessage")
               : sideChat.available &&
                   orchestrationV2WorktreePending(
                     activeThread?.worktreePath ?? null,
                     serverProjection?.runs ?? [],
                   )
-                ? "Available once the thread's worktree is set up."
+                ? t("chatView.sideChatWorktreePending")
                 : null;
   const openSideChatStable = useStableCallback(() => void sideChat.open());
   const sendSideChatStable = useStableCallback((prompt: string) => sideChat.open(prompt));
@@ -2819,7 +2822,7 @@ export default function ChatView(props: ChatViewProps) {
     });
   const onCompactContext = () => {
     if (compactDisabled) return;
-    void sendStandaloneCommand("/compact", "Failed to compact context.");
+    void sendStandaloneCommand("/compact", t("chatView.compactFailed"));
   };
 
   const {
@@ -3075,7 +3078,10 @@ export default function ChatView(props: ChatViewProps) {
         !serverProjection?.messages.some((committed) => committed.id === message.id),
     );
   const scrollToEndSummary =
-    [childInputNow?.waitingLabel ?? null, queuedRunCount === 0 ? null : `${queuedRunCount} queued`]
+    [
+      childInputNow?.waitingLabel ?? null,
+      queuedRunCount === 0 ? null : t("chatView.queuedCount", { count: queuedRunCount }),
+    ]
       .filter((part) => part !== null)
       .join(" · ") || null;
   // The end of the timeline holds the thread's present and next turns: what it is doing now,
@@ -3611,17 +3617,17 @@ export default function ChatView(props: ChatViewProps) {
                                 isRevertingCheckpoint={isRevertingCheckpoint}
                                 sendDisabledReason={
                                   !canOperateThread
-                                    ? "This connection cannot change threads."
+                                    ? t("chatView.connectionCannotChangeThreads")
                                     : isEnvironmentChanging
-                                      ? "Preparing machine"
+                                      ? t("chatView.preparingMachine")
                                       : isRevertingCheckpoint
-                                        ? "Rewinding conversation"
+                                        ? t("chatView.rewindingConversation")
                                         : feedbackUploading
-                                          ? "Sending feedback"
+                                          ? t("chatView.sendingFeedback")
                                           : threadDetailLoading
-                                            ? "Messages loading"
+                                            ? t("chatView.messagesLoading")
                                             : worktreeSetupBlocksSend
-                                              ? "Preparing worktree"
+                                              ? t("chatView.preparingWorktree")
                                               : projectCloneSendBlockReason
                                 }
                                 isPreparingWorktree={isPreparingWorktree && !sendQueuesBehindSetup}

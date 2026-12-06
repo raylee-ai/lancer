@@ -13,6 +13,8 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { MorphIcon } from "~/components/MorphIcon";
 import { observeResize } from "~/lib/observeResize";
+import { useDomainI18n } from "../../i18n";
+import { p2ChatExt1Messages } from "../../i18n/domains/p2_chat_ext_1";
 
 const EMPTY_DIRECTORY_OVERRIDES: Record<string, boolean> = {};
 const VIRTUALIZE_AFTER_ROWS = 250;
@@ -46,6 +48,7 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
     onOpenTurnDiff,
     onFileContextMenu,
   } = props;
+  const { t } = useDomainI18n(p2ChatExt1Messages);
   const syncTimelineLayout = useSyncLayout();
   const hiddenFileCount = totals.count - files.length;
   const hasDirectories = files.some((file) => /[/\\]/.test(file.path));
@@ -61,7 +64,9 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
       >
         <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs font-medium text-foreground">
           <span>
-            {totals.count.toLocaleString()} changed file{totals.count === 1 ? "" : "s"}
+            {t(totals.count === 1 ? "changedFiles.count.one" : "changedFiles.count.other", {
+              count: totals.count.toLocaleString(),
+            })}
           </span>
           {hasNonZeroStat(totals) && (
             <DiffStatLabel
@@ -81,9 +86,11 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
                     type="button"
                     size="icon-xs"
                     variant="ghost-muted"
-                    aria-label={
-                      allDirectoriesExpanded ? "Collapse all folders" : "Expand all folders"
-                    }
+                    aria-label={t(
+                      allDirectoriesExpanded
+                        ? "changedFiles.collapseAllFolders"
+                        : "changedFiles.expandAllFolders",
+                    )}
                     data-scroll-anchor-ignore
                     onClick={() => {
                       onToggleAllDirectories();
@@ -98,7 +105,11 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
                 />
               </TooltipTrigger>
               <TooltipPopup side="top">
-                {allDirectoriesExpanded ? "Collapse all folders" : "Expand all folders"}
+                {t(
+                  allDirectoriesExpanded
+                    ? "changedFiles.collapseAllFolders"
+                    : "changedFiles.expandAllFolders",
+                )}
               </TooltipPopup>
             </Tooltip>
           )}
@@ -109,15 +120,17 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
                   type="button"
                   size="xs"
                   variant="ghost-muted"
-                  aria-label="Open diff"
+                  aria-label={t("changedFiles.openDiff")}
                   onClick={() => onOpenTurnDiff(runId, files[0]?.path)}
                 />
               }
             >
               <FileDiffIcon className="size-3" />
-              <span className="hidden @[24rem]/changed-files:inline">Open diff</span>
+              <span className="hidden @[24rem]/changed-files:inline">
+                {t("changedFiles.openDiff")}
+              </span>
             </TooltipTrigger>
-            <TooltipPopup side="top">Open the full diff</TooltipPopup>
+            <TooltipPopup side="top">{t("changedFiles.openFullDiff")}</TooltipPopup>
           </Tooltip>
         </div>
       </div>
@@ -138,8 +151,12 @@ export const ChangedFilesCard = memo(function ChangedFilesCard(props: {
             variant="ghost-muted"
             onClick={() => onOpenTurnDiff(runId, files[0]?.path)}
           >
-            {hiddenFileCount.toLocaleString()} more file{hiddenFileCount === 1 ? "" : "s"} in the
-            full diff
+            {t(
+              hiddenFileCount === 1
+                ? "changedFiles.moreFilesInFullDiff.one"
+                : "changedFiles.moreFilesInFullDiff.other",
+              { count: hiddenFileCount.toLocaleString() },
+            )}
           </Button>
         </div>
       )}

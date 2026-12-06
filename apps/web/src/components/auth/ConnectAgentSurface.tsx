@@ -16,6 +16,8 @@ import * as Schema from "effect/Schema";
 import { type ReactNode, useEffect, useState } from "react";
 
 import { PrimaryEnvironmentHttpClient } from "~/environments/primary/httpClient";
+import { translateServerText, useDomainI18n } from "~/i18n";
+import { onboardingMessages } from "~/i18n/domains/onboarding";
 import { runPrimaryHttp } from "~/lib/runtime";
 import { cn } from "~/lib/utils";
 import { resolveMcpAccess } from "./ConnectAgentSurface.logic";
@@ -39,22 +41,50 @@ export const accessConfig: Record<
   ...runtimeModeConfig,
 };
 
+const ACCESS_MESSAGE_KEYS: Record<
+  AuthMcpClientAccess,
+  {
+    readonly label: keyof typeof onboardingMessages;
+    readonly description: keyof typeof onboardingMessages;
+  }
+> = {
+  "read-only": {
+    label: "connectAgent.access.readOnly.label",
+    description: "connectAgent.access.readOnly.description",
+  },
+  "approval-required": {
+    label: "connectAgent.access.approvalRequired.label",
+    description: "connectAgent.access.approvalRequired.description",
+  },
+  "auto-accept-edits": {
+    label: "connectAgent.access.autoAcceptEdits.label",
+    description: "connectAgent.access.autoAcceptEdits.description",
+  },
+  auto: {
+    label: "connectAgent.access.auto.label",
+    description: "connectAgent.access.auto.description",
+  },
+  "full-access": {
+    label: "connectAgent.access.fullAccess.label",
+    description: "connectAgent.access.fullAccess.description",
+  },
+};
+
 function redirectsToThisComputer(redirectHost: string): boolean {
   return isLoopbackHost(new URL(`http://${redirectHost}`).hostname);
 }
 
 type Loaded =
   | { readonly status: "loading" }
-  | { readonly status: "invalid"; readonly message: string }
+  | { readonly status: "invalid"; readonly message: string | null }
   | { readonly status: "ready"; readonly details: AuthMcpApprovalDetails };
 
-const UNREACHABLE = "Could not reach this environment. Try again.";
 const isApprovalError = Schema.is(AuthMcpApprovalError);
 
 type Answer<A> =
   | { readonly kind: "ok"; readonly value: A }
   | { readonly kind: "redirect"; readonly url: string }
-  | { readonly kind: "error"; readonly message: string };
+  | { readonly kind: "error"; readonly message: string | null };
 
 function runApproval<A>(
   call: (
@@ -72,11 +102,11 @@ function runApproval<A>(
       Effect.catch((error) =>
         Effect.succeed<Answer<A>>({
           kind: "error",
-          message: isApprovalError(error) ? error.message : UNREACHABLE,
+          message: isApprovalError(error) ? error.message : null,
         }),
       ),
     ),
-  ).catch((): Answer<A> => ({ kind: "error", message: UNREACHABLE }));
+  ).catch((): Answer<A> => ({ kind: "error", message: null }));
 }
 
 const decodeAuthorizationRequest = Schema.decodeSync(AuthMcpAuthorizationRequest);
@@ -90,7 +120,14 @@ function oneClickApproves(details: AuthMcpApprovalDetails, access: AuthMcpClient
   return details.csrfToken !== undefined && (details.oneClickAccess ?? []).includes(access);
 }
 
+type SubmitError =
+  | { readonly kind: "raw"; readonly message: string }
+  | { readonly kind: "unreachable" }
+  | { readonly kind: "signInFailed" }
+  | null;
+
 export function ConnectAgentSurface() {
+  const { locale, t } = useDomainI18n(onboardingMessages);
   const [authorization] = useState(readAuthorizationRequest);
   const [loaded, setLoaded] = useState<Loaded>({ status: "loading" });
   const [requestedAccess, setAccess] = useState<AuthMcpClientAccess>("auto");
@@ -99,8 +136,17 @@ export function ConnectAgentSurface() {
     loaded.status === "ready" ? loaded.details.runtimeModeCeiling : undefined,
   );
   const [pairingCode, setPairingCode] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [submitError, setSubmitError] = useState<SubmitError>(null);
   const [pending, setPending] = useState<"approve" | "deny" | null>(null);
+
+  const errorMessage =
+    submitError === null
+      ? ""
+      : submitError.kind === "unreachable"
+        ? t("connectAgent.unreachable")
+        : submitError.kind === "signInFailed"
+          ? t("connectAgent.signInFailed")
+          : translateServerText(submitError.message, locale);
 
   // oxlint-disable-next-line lancer/no-unreasoned-state-sync -- fetches the MCP OAuth approval and redirects the window or stores details, ignoring stale answers
   useEffect(() => {
@@ -127,7 +173,7 @@ export function ConnectAgentSurface() {
   const decide = async (choice: "approve" | "deny") => {
     if (loaded.status !== "ready") return;
     setPending(choice);
-    setErrorMessage("");
+    setSubmitError(null);
     const { csrfToken } = loaded.details;
     const decision: AuthMcpApprovalDecision =
       choice === "deny"
@@ -143,15 +189,21 @@ export function ConnectAgentSurface() {
       return;
     }
     setPending(null);
-    setErrorMessage(answer.kind === "error" ? answer.message : "The sign-in could not continue.");
+    setSubmitError(
+      answer.kind === "error"
+        ? answer.message !== null
+          ? { kind: "raw", message: answer.message }
+          : { kind: "unreachable" }
+        : { kind: "signInFailed" },
+    );
   };
 
   if (loaded.status === "loading") {
     return (
       <StandalonePage>
         <ConnectAgentHeading
-          title="Checking the sign-in request"
-          description="One moment while this environment verifies the agent's request."
+          title={t("connectAgent.checkingTitle")}
+          description={t("connectAgent.checkingDescription")}
         />
         <Spinner className="mt-6" size="lg" tone="muted" />
       </StandalonePage>
@@ -161,10 +213,15 @@ export function ConnectAgentSurface() {
   if (loaded.status === "invalid") {
     return (
       <StandalonePage>
-        <ConnectAgentHeading title="This sign-in cannot continue" description={loaded.message} />
-        <p className="mt-4 text-sm text-muted-foreground">
-          Close this page and start the sign-in again from your agent.
-        </p>
+        <ConnectAgentHeading
+          title={t("connectAgent.invalidTitle")}
+          description={
+            loaded.message !== null
+              ? translateServerText(loaded.message, locale)
+              : t("connectAgent.unreachable")
+          }
+        />
+        <p className="mt-4 text-sm text-muted-foreground">{t("connectAgent.invalidHint")}</p>
       </StandalonePage>
     );
   }
@@ -176,25 +233,23 @@ export function ConnectAgentSurface() {
   return (
     <StandalonePage>
       <ConnectAgentHeading
-        title={`Connect ${details.clientName}`}
+        title={t("connectAgent.connectTitle", { clientName: details.clientName })}
         description={
           <>
-            This agent wants to use the threads in every project on{" "}
-            <span className="font-medium text-foreground">{details.environmentHost}</span>.
+            {t("connectAgent.descriptionPrefix")}
+            <span className="font-medium text-foreground">{details.environmentHost}</span>
+            {t("connectAgent.descriptionSuffix")}
           </>
         }
       />
       <p className="mt-2 text-xs text-muted-foreground">
         {redirectsToThisComputer(details.redirectHost) ? (
-          <>
-            The name is chosen by the agent. Approval returns to {details.redirectHost} on the
-            computer that opened this page. Only approve a sign-in you just started.
-          </>
+          t("connectAgent.redirectLocalNotice", { redirectHost: details.redirectHost })
         ) : (
           <>
-            The name is chosen by the agent. Approval gives access to whoever runs{" "}
-            <span className="font-medium text-foreground">{details.redirectHost}</span>. Only
-            approve a sign-in you just started there.
+            {t("connectAgent.redirectRemotePrefix")}
+            <span className="font-medium text-foreground">{details.redirectHost}</span>
+            {t("connectAgent.redirectRemoteSuffix")}
           </>
         )}
       </p>
@@ -208,7 +263,7 @@ export function ConnectAgentSurface() {
       >
         <div className="space-y-2">
           <span id="connect-agent-access-label" className="text-sm font-medium">
-            What it may do
+            {t("connectAgent.accessLabel")}
           </span>
           <RadioGroup
             aria-labelledby="connect-agent-access-label"
@@ -224,16 +279,13 @@ export function ConnectAgentSurface() {
               />
             ))}
           </RadioGroup>
-          <p className="text-xs text-muted-foreground">
-            Beyond read only, it can start, message and stop threads, and none of them can run with
-            more than the mode you pick.
-          </p>
+          <p className="text-xs text-muted-foreground">{t("connectAgent.accessHint")}</p>
         </div>
 
         {oneClick ? null : (
           <div className="space-y-2">
             <label className="text-sm font-medium" htmlFor="connect-agent-pairing-code">
-              Pairing code
+              {t("connectAgent.pairingCodeLabel")}
             </label>
             <Input
               id="connect-agent-pairing-code"
@@ -243,13 +295,14 @@ export function ConnectAgentSurface() {
               disabled={pending !== null}
               nativeInput
               onChange={(event) => setPairingCode(event.currentTarget.value)}
-              placeholder="Paste a one-time pairing code"
+              placeholder={t("connectAgent.pairingCodePlaceholder")}
               spellCheck={false}
               value={pairingCode}
             />
             <p className="text-xs text-muted-foreground">
-              Create one in Settings → Sharing & access, or run <code>t3 auth pairing create</code>{" "}
-              on this machine.
+              {t("connectAgent.pairingCodeHelpPrefix")}
+              <code>t3 auth pairing create</code>
+              {t("connectAgent.pairingCodeHelpSuffix")}
             </p>
           </div>
         )}
@@ -262,7 +315,7 @@ export function ConnectAgentSurface() {
 
         <div className="flex flex-wrap gap-2">
           <Button disabled={!canApprove} type="submit">
-            {pending === "approve" ? "Approving…" : "Approve"}
+            {pending === "approve" ? t("connectAgent.approving") : t("connectAgent.approve")}
           </Button>
           <Button
             disabled={pending !== null}
@@ -270,7 +323,7 @@ export function ConnectAgentSurface() {
             type="button"
             variant="outline"
           >
-            {pending === "deny" ? "Denying…" : "Deny"}
+            {pending === "deny" ? t("connectAgent.denying") : t("connectAgent.deny")}
           </Button>
         </div>
       </form>
@@ -285,7 +338,14 @@ function ConnectAgentHeading({
   readonly title: string;
   readonly description: ReactNode;
 }) {
-  return <StandalonePageHeader context="Agent sign-in" title={title} description={description} />;
+  const { t } = useDomainI18n(onboardingMessages);
+  return (
+    <StandalonePageHeader
+      context={t("connectAgent.context")}
+      title={title}
+      description={description}
+    />
+  );
 }
 
 /** Why a managed policy keeps `access` from being granted, or undefined when it may be. */
@@ -307,7 +367,9 @@ function AccessOption({
   readonly selected: boolean;
   readonly managedReason: string | undefined;
 }) {
-  const { label, description, icon: Icon } = accessConfig[access];
+  const { locale, t } = useDomainI18n(onboardingMessages);
+  const { icon: Icon } = accessConfig[access];
+  const keys = ACCESS_MESSAGE_KEYS[access];
   return (
     <RadioPrimitive.Root
       value={access}
@@ -328,8 +390,12 @@ function AccessOption({
         )}
       />
       <span className="min-w-0">
-        <span className="block text-sm font-medium text-foreground">{label}</span>
-        <span className="block text-xs text-muted-foreground">{managedReason ?? description}</span>
+        <span className="block text-sm font-medium text-foreground">{t(keys.label)}</span>
+        <span className="block text-xs text-muted-foreground">
+          {managedReason !== undefined
+            ? translateServerText(managedReason, locale)
+            : t(keys.description)}
+        </span>
       </span>
     </RadioPrimitive.Root>
   );

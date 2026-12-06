@@ -90,8 +90,9 @@ import { readCodexSetupMode } from "../settings/CodexSetupSection.logic";
 import { buildProviderInstanceUpdatePatch } from "../settings/SettingsPanels.logic";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { CloudEnvironmentConnectRows } from "../cloud/CloudEnvironmentConnectList";
-import { presentSavedCloudEnvironmentConnection } from "../cloud/cloudEnvironmentConnectionPresentation";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
+import { translateServerText, useDomainI18n } from "../../i18n";
+import { onboardingMessages } from "../../i18n/domains/onboarding";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { InstallLancerCommands } from "../InstallLancerCommands";
@@ -111,8 +112,16 @@ type WizardStep = "connection" | "agents" | "import";
 const NO_ENVIRONMENTS: readonly EnvironmentId[] = [];
 
 const AGENT_ONBOARDING_THREAD_ID = ThreadId.make("onboarding-agent-setup");
-const ONBOARDING_STAGES = ["Connect", "Agents", "Projects"] as const;
-const SCAN_LIMIT_MESSAGE = "Scan limit reached. Some projects or conversations may be missing.";
+
+const CONNECTION_PHASE_KEYS = {
+  connected: "wizard.connection.phase.connected",
+  connecting: "wizard.connection.phase.connecting",
+  reconnecting: "wizard.connection.phase.reconnecting",
+  unsupported: "wizard.connection.phase.unsupported",
+  error: "wizard.connection.phase.error",
+  offline: "wizard.connection.phase.offline",
+  available: "wizard.connection.phase.available",
+} as const;
 
 export function WelcomeWizard({
   localAvailable,
@@ -123,6 +132,7 @@ export function WelcomeWizard({
   readonly resumeEnvironmentId?: EnvironmentId | undefined;
   readonly onDone: (projectRef?: ScopedProjectRef) => void | Promise<void>;
 }) {
+  const { t } = useDomainI18n(onboardingMessages);
   const [step, setStep] = useState<WizardStep>(resumeEnvironmentId ? "agents" : "connection");
   const { environments } = useEnvironments();
   const [selection, setSelection] = useState<ReadonlySet<EnvironmentId> | null>(null);
@@ -169,6 +179,11 @@ export function WelcomeWizard({
     setStep("agents");
   };
   const stageIndex = step === "agents" ? 1 : step === "import" ? 2 : 0;
+  const onboardingStages = [
+    t("wizard.stageConnect"),
+    t("wizard.stageAgents"),
+    t("wizard.stageProjects"),
+  ] as const;
   const finish = (
     projectRef?: ScopedProjectRef,
     importWarning?: string,
@@ -190,14 +205,19 @@ export function WelcomeWizard({
         if (importWarning) {
           toastManager.add({
             type: "warning",
-            title: "Some history was not imported",
+            title: t("wizard.toast.partialImportTitle"),
             description: importWarning,
             timeout: 0,
           });
         } else if (importedThreadCount > 0) {
           toastManager.add({
             type: "success",
-            title: `Imported ${importedThreadCount} ${importedThreadCount === 1 ? "thread" : "threads"}`,
+            title: t(
+              importedThreadCount === 1
+                ? "wizard.toast.importedThreadSingular"
+                : "wizard.toast.importedThreadPlural",
+              { count: importedThreadCount },
+            ),
           });
         }
         return true;
@@ -205,8 +225,8 @@ export function WelcomeWizard({
       .catch(() => {
         const errorToast = {
           type: "error",
-          title: "Could not finish setup",
-          description: "Your settings could not be saved. Try again.",
+          title: t("wizard.toast.finishErrorTitle"),
+          description: t("wizard.toast.finishErrorDescription"),
         } as const;
         if (completionErrorToastIdRef.current === null) {
           completionErrorToastIdRef.current = toastManager.add(errorToast);
@@ -239,11 +259,11 @@ export function WelcomeWizard({
         initialFocus={() => document.getElementById("onboarding-pairing-url") ?? true}
       >
         <WizardHeader
-          title="Set up Lancer"
+          title={t("wizard.headerTitle")}
           identity={<span className="text-2xl font-semibold tracking-tight">Lancer</span>}
         >
           <WizardSteps
-            steps={ONBOARDING_STAGES}
+            steps={onboardingStages}
             currentStep={stageIndex}
             isStepDisabled={(index) => isImporting || index >= stageIndex}
             onStepChange={(index) => {
@@ -311,6 +331,7 @@ function ConnectionStep({
   readonly onContinue: () => void;
   readonly onPaired: (environmentId: EnvironmentId) => void;
 }) {
+  const { locale, t } = useDomainI18n(onboardingMessages);
   const { environments } = useEnvironments();
   const telemetryOff = managedTelemetryOffMessage(usePrimaryManagedPolicy());
   const cloudEnabled = hasCloudPublicConfig();
@@ -337,14 +358,14 @@ function ConnectionStep({
   return (
     <>
       <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-        Connect your computers
+        {t("wizard.connection.title")}
       </h1>
       <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-        Choose one or more computers. We’ll set up agents and projects on each.
+        {t("wizard.connection.description")}
       </p>
       {directEnvironments.length > 0 ? (
         <fieldset className="mt-5 space-y-2">
-          <legend className="sr-only">Computers to set up</legend>
+          <legend className="sr-only">{t("wizard.connection.computersLegend")}</legend>
           {directEnvironments.map((environment) => (
             <label
               key={environment.environmentId}
@@ -367,8 +388,8 @@ function ConnectionStep({
                   </span>
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {!environment.entry.enabled && environment.connection.phase !== "unsupported"
-                      ? "Off"
-                      : presentSavedCloudEnvironmentConnection(environment.connection).buttonLabel}
+                      ? t("wizard.connection.statusOff")
+                      : t(CONNECTION_PHASE_KEYS[environment.connection.phase])}
                   </span>
                 </span>
                 {environment.displayUrl ? (
@@ -378,7 +399,7 @@ function ConnectionStep({
                 ) : null}
                 {environment.connection.phase === "unsupported" && environment.connection.error ? (
                   <span className="mt-0.5 block text-xs text-muted-foreground">
-                    {environment.connection.error}
+                    {translateServerText(environment.connection.error, locale)}
                   </span>
                 ) : null}
               </span>
@@ -408,7 +429,7 @@ function ConnectionStep({
               }
             >
               <LinkIcon className="size-4 text-muted-foreground" />
-              <span className="flex-1 text-left">Add a computer</span>
+              <span className="flex-1 text-left">{t("wizard.connection.addComputer")}</span>
               <ChevronRightIcon
                 className={cn("size-4 text-muted-foreground", pairingOpen && "rotate-90")}
               />
@@ -431,23 +452,27 @@ function ConnectionStep({
       </div>
       {skippedLabels.length > 0 ? (
         <p className="mt-4 text-xs text-muted-foreground">
-          Not connected, so setup skips {skippedLabels.join(", ")}. You can set{" "}
-          {skippedLabels.length === 1 ? "it" : "them"} up later from Settings.
+          {t(
+            skippedLabels.length === 1
+              ? "wizard.connection.skippedSingle"
+              : "wizard.connection.skippedPlural",
+            { labels: skippedLabels.join(", ") },
+          )}
         </p>
       ) : null}
       <div className="mt-6 flex flex-col-reverse gap-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
         <p className="min-w-0 text-xs leading-relaxed text-muted-foreground">
           {telemetryOff && <>{telemetryOff} </>}
-          If you use T3 Connect, see the hosted service’s{" "}
+          {t("wizard.connection.privacyPrefix")}
           <a
             className="underline underline-offset-2 hover:text-foreground"
             href={UPSTREAM_PRIVACY_POLICY_URL}
             target="_blank"
             rel="noreferrer noopener"
           >
-            privacy policy
+            {t("wizard.connection.privacyLink")}
           </a>
-          .
+          {t("wizard.connection.privacySuffix")}
         </p>
         <Button
           className="shrink-0 self-end"
@@ -456,7 +481,7 @@ function ConnectionStep({
           disabled={!ready || isPairing}
           onClick={onContinue}
         >
-          Continue
+          {t("action.continue")}
           <ArrowRightIcon className="size-3.5" />
         </Button>
       </div>
@@ -475,6 +500,7 @@ function ConnectAccountOption({
   readonly selectedIds: ReadonlySet<EnvironmentId>;
   readonly onToggleEnvironment: (environmentId: EnvironmentId, checked: boolean) => void;
 }) {
+  const { t } = useDomainI18n(onboardingMessages);
   const { environments } = useEnvironments();
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const { openAuthPrompt } = useT3ConnectAuthPrompt();
@@ -502,11 +528,11 @@ function ConnectAccountOption({
           <span className="flex-1 text-left">T3 Connect</span>
           <span className="text-xs text-muted-foreground">
             {!isLoaded
-              ? "Loading sign-in…"
+              ? t("wizard.account.loadingSignIn")
               : !isSignedIn
-                ? "Sign in"
+                ? t("action.signIn")
                 : !discoveryReady
-                  ? "Loading computers…"
+                  ? t("wizard.account.loadingComputers")
                   : null}
           </span>
           <ChevronRightIcon
@@ -525,17 +551,17 @@ function ConnectAccountOption({
                   selection={{ selectedIds, onChange: onToggleEnvironment, autoSelectedComputers }}
                   refreshWhileEmpty
                   empty={
-                    <p className="py-3 text-sm text-muted-foreground">No computers linked yet.</p>
+                    <p className="py-3 text-sm text-muted-foreground">
+                      {t("wizard.account.noComputers")}
+                    </p>
                   }
                 />
               ) : null}
             </div>
-            <p className="text-sm text-muted-foreground">
-              Run this on each computer you want to connect.
-            </p>
+            <p className="text-sm text-muted-foreground">{t("wizard.account.runCommandHint")}</p>
             <InstallLancerCommands command="lancer connect" className="mt-3" />
             <p className="mt-3 text-xs text-muted-foreground">
-              Keep Lancer running. Select the computers you want to set up above.
+              {t("wizard.account.keepRunningHint")}
             </p>
           </div>
         </CollapsiblePanel>
@@ -543,6 +569,11 @@ function ConnectAccountOption({
     </div>
   );
 }
+
+type PairingFormError =
+  | { readonly kind: "raw"; readonly message: string }
+  | { readonly kind: "failed" }
+  | null;
 
 function PairingForm({
   isPairing,
@@ -553,10 +584,18 @@ function PairingForm({
   readonly setIsPairing: (value: boolean) => void;
   readonly onPaired: (environmentId: EnvironmentId) => void;
 }) {
+  const { locale, t } = useDomainI18n(onboardingMessages);
   const connectPairingEnvironment = useAtomCommand(connectPairing, { reportFailure: false });
   const [pairingUrl, setPairingUrl] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorState, setErrorState] = useState<PairingFormError>(null);
   const mountedRef = useRef(true);
+
+  const errorMessage =
+    errorState === null
+      ? ""
+      : errorState.kind === "failed"
+        ? t("wizard.pairing.failed")
+        : translateServerText(errorState.message, locale);
 
   // oxlint-disable-next-line lancer/no-unreasoned-state-sync -- tracks mount so a pairing request that settles after unmount does not set state
   useEffect(() => {
@@ -569,7 +608,7 @@ function PairingForm({
   const submit = async () => {
     if (isPairing || pairingUrl.trim().length === 0) return;
     setIsPairing(true);
-    setErrorMessage("");
+    setErrorState(null);
     const result = await connectPairingEnvironment({ pairingUrl: pairingUrl.trim() });
     if (!mountedRef.current) return;
     setIsPairing(false);
@@ -579,7 +618,9 @@ function PairingForm({
     }
     if (isAtomCommandInterrupted(result)) return;
     const cause = squashAtomCommandFailure(result);
-    setErrorMessage(cause instanceof Error ? cause.message : "Pairing failed.");
+    setErrorState(
+      cause instanceof Error ? { kind: "raw", message: cause.message } : { kind: "failed" },
+    );
   };
 
   return (
@@ -593,7 +634,7 @@ function PairingForm({
       >
         <div>
           <label className="block text-sm text-muted-foreground" htmlFor="onboarding-pairing-url">
-            Pairing link
+            {t("wizard.pairing.linkLabel")}
           </label>
           <Input
             id="onboarding-pairing-url"
@@ -633,19 +674,25 @@ function PairingForm({
               className="group flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
             >
               <ChevronRightIcon className="size-3.5 group-data-panel-open:rotate-90" />
-              Need a pairing link?
+              {t("wizard.pairing.needLink")}
             </CollapsibleTrigger>
             <Button type="submit" disabled={isPairing || pairingUrl.trim().length === 0}>
-              {isPairing ? "Pairing..." : "Pair"}
+              {isPairing ? t("pairing.submitting") : t("wizard.pairing.pairButton")}
             </Button>
           </div>
           <CollapsiblePanel>
-            <p className="pt-3 text-sm text-muted-foreground">On the computer with your code:</p>
+            <p className="pt-3 text-sm text-muted-foreground">
+              {t("wizard.pairing.onCodeComputer")}
+            </p>
             <InstallLancerCommands command="lancer pair" className="mt-2" />
             <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-              Start Lancer or run <code className="font-mono">lancer serve</code> there before{" "}
-              <code className="font-mono">lancer pair</code>. On a tailnet, run{" "}
-              <code className="font-mono">lancer pair --tailscale</code> instead.
+              {t("wizard.pairing.helpPart1")}
+              <code className="font-mono">lancer serve</code>
+              {t("wizard.pairing.helpPart2")}
+              <code className="font-mono">lancer pair</code>
+              {t("wizard.pairing.helpPart3")}
+              <code className="font-mono">lancer pair --tailscale</code>
+              {t("wizard.pairing.helpPart4")}
             </p>
           </CollapsiblePanel>
         </Collapsible>
@@ -673,12 +720,10 @@ function AgentsStep({
   readonly environmentIds: readonly EnvironmentId[];
   readonly onContinue: () => void;
 }) {
+  const { t } = useDomainI18n(onboardingMessages);
   const { environments } = useEnvironments();
   return (
-    <StepShell
-      title="Connect your agents"
-      description="Choose an agent to start coding. You can add more later."
-    >
+    <StepShell title={t("wizard.agents.title")} description={t("wizard.agents.description")}>
       <ScrollArea scrollFade className="mt-5 h-auto max-h-[min(32rem,55dvh)]">
         <div className="space-y-5 pr-3">
           {environmentIds.map((environmentId) => (
@@ -687,7 +732,7 @@ function AgentsStep({
               environmentId={environmentId}
               machineLabel={
                 environments.find((environment) => environment.environmentId === environmentId)
-                  ?.label ?? "Computer"
+                  ?.label ?? t("wizard.computerFallback")
               }
             />
           ))}
@@ -696,7 +741,7 @@ function AgentsStep({
       <CliPathSetup />
       <div className="mt-6 flex justify-end">
         <Button autoFocus onClick={onContinue}>
-          Continue
+          {t("action.continue")}
           <ArrowRightIcon className="size-3.5" />
         </Button>
       </div>
@@ -711,6 +756,7 @@ function ConnectedAgentsStep({
   readonly environmentId: EnvironmentId;
   readonly machineLabel: string;
 }) {
+  const { t } = useDomainI18n(onboardingMessages);
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
   const refreshProviders = useAtomCommand(serverEnvironment.refreshProviders, {
     reportFailure: false,
@@ -764,9 +810,7 @@ function ConnectedAgentsStep({
     <section>
       <h2 className="mb-2 text-sm font-medium">{machineLabel}</h2>
       {!canOperateTerminal ? (
-        <p className="mb-2 text-sm text-muted-foreground">
-          This connection cannot control terminals.
-        </p>
+        <p className="mb-2 text-sm text-muted-foreground">{t("wizard.agents.noTerminalAccess")}</p>
       ) : null}
       <div className="space-y-1.5">
         {primaryAgents.map(({ driver, provider, instanceId }) =>
@@ -849,7 +893,7 @@ function ConnectedAgentsStep({
       ) ? (
         <div className="mt-3">
           <Button size="xs" variant="ghost-muted" onClick={() => setAddingAccount(true)}>
-            Connect another ChatGPT account
+            {t("wizard.agents.connectAnotherChatGpt")}
           </Button>
         </div>
       ) : null}
@@ -897,8 +941,12 @@ function OnboardingCodexSetup({
   } | null;
   readonly onAutoStartConsumed: () => void;
 }) {
+  const { t } = useDomainI18n(onboardingMessages);
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
-  const update = useAtomCommand(serverEnvironment.updateSettings, "Codex setup settings");
+  const update = useAtomCommand(
+    serverEnvironment.updateSettings,
+    t("wizard.agents.codexSetupSettings"),
+  );
   const instanceId =
     createdAccount?.instanceId ??
     provider?.instanceId ??
@@ -974,11 +1022,14 @@ function AgentCard({
   readonly terminalAvailable: boolean;
   readonly onOpenTerminal: () => void;
 }) {
+  const { locale, t } = useDomainI18n(onboardingMessages);
   const meta = providerClients.get(ProviderDriverKind.make(driver));
   const displayName =
     provider?.displayName || (driver === "claudeAgent" ? "Claude Code" : (meta?.label ?? driver));
   const summary = getProviderSummary(provider);
   const providerState = getOnboardingProviderState(provider);
+  const translatedHeadline = translateServerText(summary.headline, locale);
+  const translatedDetail = summary.detail ? translateServerText(summary.detail, locale) : "";
 
   return (
     <div className="flex items-center gap-3 rounded-lg border border-border bg-background px-4 py-4">
@@ -990,22 +1041,22 @@ function AgentCard({
       <div className="min-w-0 flex-1">
         <span className="block text-sm font-medium text-foreground">{displayName}</span>
         <p className="mt-0.5 text-xs leading-relaxed break-words whitespace-pre-wrap text-muted-foreground">
-          {providerState === "ready" ? "Ready to code." : summary.headline}
-          {providerState !== "ready" && summary.detail ? ` · ${summary.detail}` : ""}
+          {providerState === "ready" ? t("wizard.agents.readyToCode") : translatedHeadline}
+          {providerState !== "ready" && translatedDetail ? ` · ${translatedDetail}` : ""}
         </p>
       </div>
       <div className="shrink-0">
         {providerState === "ready" ? (
           <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success-foreground">
             <CheckIcon className="size-3.5" />
-            Ready
+            {t("wizard.agents.statusReady")}
           </span>
         ) : providerState === "checking" ? (
-          <span className="text-xs text-muted-foreground">Checking...</span>
+          <span className="text-xs text-muted-foreground">{t("wizard.agents.statusChecking")}</span>
         ) : providerState === "disabled" ? (
-          <span className="text-xs text-muted-foreground">Disabled</span>
+          <span className="text-xs text-muted-foreground">{t("wizard.agents.statusDisabled")}</span>
         ) : providerState === "attention" ? (
-          <span className="text-xs text-muted-foreground">{summary.headline}</span>
+          <span className="text-xs text-muted-foreground">{translatedHeadline}</span>
         ) : (
           <Button
             size="xs"
@@ -1014,7 +1065,7 @@ function AgentCard({
             disabled={terminalOpen || !terminalAvailable}
           >
             <TerminalIcon className="size-3.5" />
-            {providerState === "signIn" ? "Sign in" : "Install"}
+            {providerState === "signIn" ? t("action.signIn") : t("wizard.agents.actionInstall")}
           </Button>
         )}
       </div>
@@ -1029,6 +1080,7 @@ function AgentInstallTerminal({
   readonly session: AgentTerminalSession;
   readonly onClose: () => void;
 }) {
+  const { t } = useDomainI18n(onboardingMessages);
   const { command, cwd, driver, environmentId, keybindings, providerInstanceId } = session;
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
   const [advancedTypography] = useLocalStorage(
@@ -1128,18 +1180,19 @@ function AgentInstallTerminal({
       <div className="flex items-center justify-between border-b border-border/60 bg-background/60 px-3 py-1.5">
         <span className="text-2xs font-medium text-muted-foreground">
           {!canOperateTerminal ? (
-            "This connection cannot control terminals."
+            t("wizard.agents.noTerminalAccess")
           ) : setupState === "writeFailed" ? (
             <>
-              Run <code className="rounded bg-muted px-1 font-mono">{command}</code> in this
-              terminal.
+              {t("wizard.terminal.runCommandPrefix")}
+              <code className="rounded bg-muted px-1 font-mono">{command}</code>
+              {t("wizard.terminal.runCommandSuffix")}
             </>
           ) : setupState === "ready" ? (
-            "Review the command, then press Enter to run it."
+            t("wizard.terminal.reviewAndEnter")
           ) : setupState === "openFailed" ? (
-            "Could not open the setup terminal."
+            t("wizard.terminal.openFailed")
           ) : (
-            "Preparing command..."
+            t("wizard.terminal.preparing")
           )}
         </span>
         <div className="flex items-center gap-1">
@@ -1154,11 +1207,11 @@ function AgentInstallTerminal({
                 }
               }}
             >
-              Retry
+              {t("action.retry")}
             </Button>
           ) : null}
           <Button size="xs" variant="ghost-muted" onClick={onClose}>
-            Close
+            {t("action.close")}
           </Button>
         </div>
       </div>
@@ -1168,7 +1221,7 @@ function AgentInstallTerminal({
             threadRef={threadRef}
             threadId={AGENT_ONBOARDING_THREAD_ID}
             terminalId={terminalId}
-            terminalLabel={`Install ${driver}`}
+            terminalLabel={t("wizard.terminal.installLabel", { driver })}
             cwd={cwd}
             providerInstanceId={providerInstanceId}
             advancedTypography={advancedTypography}
@@ -1182,8 +1235,6 @@ function AgentInstallTerminal({
     </div>
   );
 }
-
-const IMPORT_PERMISSION_MESSAGE = "This connection cannot import projects or thread history.";
 
 interface ImportSelection {
   // Computers whose projects were listed when the selection changed; later ones get the defaults.
@@ -1210,6 +1261,7 @@ function ImportStep({
     importedThreadCount?: number,
   ) => Promise<boolean>;
 }) {
+  const { locale, t } = useDomainI18n(onboardingMessages);
   const { environments } = useEnvironments();
   const writableEnvironments = useEnvironmentsWithScope(scans, AuthOrchestrationOperateScope);
   const createProject = useAtomCommand(projectEnvironment.create, { reportFailure: false });
@@ -1259,10 +1311,11 @@ function ImportStep({
   const canImport = selected.every((candidate) =>
     writableEnvironments.has(candidate.environmentId),
   );
+  const permissionMessage = t("wizard.import.noPermission");
   const [importError, setImportError] = useState("");
   const visibleImportError = !canImport
-    ? IMPORT_PERMISSION_MESSAGE
-    : importError === IMPORT_PERMISSION_MESSAGE
+    ? permissionMessage
+    : importError === permissionMessage
       ? ""
       : importError;
 
@@ -1304,7 +1357,7 @@ function ImportStep({
       );
     const stopForDeniedAccess = () => {
       setIsImporting(false);
-      setImportError(IMPORT_PERMISSION_MESSAGE);
+      setImportError(permissionMessage);
     };
     if (!hasAccess()) {
       stopForDeniedAccess();
@@ -1418,13 +1471,32 @@ function ImportStep({
     importedThreadCountRef.current = importedThreadCount;
     if (importedProjectsCount < selection.length) {
       if (importedThreadCount > 0 && skippedThreadCount > 0) {
-        importWarningRef.current = `Imported ${importedThreadCount} ${importedThreadCount === 1 ? "thread" : "threads"}. ${skippedThreadCount} ${skippedThreadCount === 1 ? "thread" : "threads"} could not be imported.`;
+        importWarningRef.current = t(
+          importedThreadCount === 1
+            ? skippedThreadCount === 1
+              ? "wizard.import.warningPartialSS"
+              : "wizard.import.warningPartialSP"
+            : skippedThreadCount === 1
+              ? "wizard.import.warningPartialPS"
+              : "wizard.import.warningPartialPP",
+          { imported: importedThreadCount, skipped: skippedThreadCount },
+        );
       } else if (skippedThreadCount > 0) {
-        importWarningRef.current = `${skippedThreadCount} ${skippedThreadCount === 1 ? "thread could" : "threads could"} not be imported.`;
+        importWarningRef.current = t(
+          skippedThreadCount === 1
+            ? "wizard.import.warningSkippedSingular"
+            : "wizard.import.warningSkippedPlural",
+          { count: skippedThreadCount },
+        );
       } else if (importedThreadCount > 0) {
-        importWarningRef.current = `Imported ${importedThreadCount} ${importedThreadCount === 1 ? "thread" : "threads"}. Some thread history could not be imported.`;
+        importWarningRef.current = t(
+          importedThreadCount === 1
+            ? "wizard.import.warningSomeFailedSingular"
+            : "wizard.import.warningSomeFailedPlural",
+          { count: importedThreadCount },
+        );
       } else {
-        importWarningRef.current = "Could not import thread history.";
+        importWarningRef.current = t("wizard.import.warningFailed");
       }
     }
     finishAfterImport();
@@ -1433,16 +1505,18 @@ function ImportStep({
   if (scans.every((scan) => scan.data === null) && scans.some((scan) => scan.isPending)) {
     return (
       <div className="flex h-full min-h-40 flex-col">
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">Your projects</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          {t("wizard.import.loadingTitle")}
+        </h1>
         <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6">
           <Spinner size="lg" tone="muted" />
           <p className="text-center text-sm text-muted-foreground">
-            Looking for projects from Claude Code and Codex…
+            {t("wizard.import.loadingDescription")}
           </p>
         </div>
         <div className="flex justify-end">
           <Button variant="ghost-muted" onClick={() => void onDone()}>
-            Do not import projects
+            {t("wizard.import.skipButton")}
           </Button>
         </div>
       </div>
@@ -1450,14 +1524,14 @@ function ImportStep({
   }
 
   return (
-    <StepShell
-      title="Import your projects"
-      description="Import projects and conversations from Claude Code and Codex on your selected computers."
-    >
+    <StepShell title={t("wizard.import.title")} description={t("wizard.import.description")}>
       {candidates.length > 0 ? (
         <div className="mt-5 flex items-center justify-between gap-3 text-xs text-muted-foreground">
           <span role="status">
-            {selected.length} of {candidates.length} selected
+            {t("wizard.import.selectedCount", {
+              selected: selected.length,
+              total: candidates.length,
+            })}
           </span>
           <div className="flex items-center gap-1">
             <Button
@@ -1466,7 +1540,7 @@ function ImportStep({
               disabled={isImporting || selected.length === candidates.length}
               onClick={() => setSelectedKeys(new Set(candidates.map((item) => item.key)))}
             >
-              Select all
+              {t("wizard.import.selectAll")}
             </Button>
             <Button
               variant="ghost"
@@ -1474,7 +1548,7 @@ function ImportStep({
               disabled={isImporting || selected.length === 0}
               onClick={() => setSelectedKeys(new Set())}
             >
-              Select none
+              {t("wizard.import.selectNone")}
             </Button>
           </div>
         </div>
@@ -1487,7 +1561,7 @@ function ImportStep({
             );
             const label =
               environments.find((environment) => environment.environmentId === scan.environmentId)
-                ?.label ?? "Computer";
+                ?.label ?? t("wizard.computerFallback");
             return (
               <fieldset
                 key={scan.environmentId}
@@ -1500,26 +1574,30 @@ function ImportStep({
                 {scan.isPending && scan.data === null ? (
                   <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
                     <Spinner size="md" />
-                    Looking for projects…
+                    {t("wizard.import.scanning")}
                   </div>
                 ) : scan.error !== null ? (
                   <div
                     role="alert"
                     className="flex items-center justify-between gap-3 text-sm text-muted-foreground"
                   >
-                    <span>Could not check projects. {scan.error}</span>
+                    <span>
+                      {t("wizard.import.scanError", {
+                        error: translateServerText(scan.error, locale),
+                      })}
+                    </span>
                     <Button variant="ghost" size="sm" onClick={scan.refresh}>
-                      Retry
+                      {t("action.retry")}
                     </Button>
                   </div>
                 ) : scanCandidates.length === 0 ? (
                   <p className="py-2 text-sm text-muted-foreground">
-                    No existing Claude Code or Codex projects found.
+                    {t("wizard.import.noneFound")}
                   </p>
                 ) : null}
                 {scan.data?.truncated ? (
                   <p className="text-xs text-muted-foreground" role="status">
-                    {SCAN_LIMIT_MESSAGE}
+                    {t("wizard.import.scanLimit")}
                   </p>
                 ) : null}
                 <ImportCandidateList
@@ -1537,7 +1615,7 @@ function ImportStep({
       ) : null}
       <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
         <Button variant="ghost-muted" disabled={isImporting} onClick={finishAfterImport}>
-          Do not import projects
+          {t("wizard.import.skipButton")}
         </Button>
         <Button
           autoFocus
@@ -1545,8 +1623,13 @@ function ImportStep({
           onClick={() => void runImport(selected)}
         >
           {isImporting
-            ? "Importing…"
-            : `Import ${selected.length} ${selected.length === 1 ? "project" : "projects"}`}
+            ? t("wizard.import.importing")
+            : t(
+                selected.length === 1
+                  ? "wizard.import.importButtonSingular"
+                  : "wizard.import.importButtonPlural",
+                { count: selected.length },
+              )}
         </Button>
       </div>
     </StepShell>
@@ -1567,6 +1650,7 @@ function ImportCandidateList({
   readonly selectedKeys: ReadonlySet<string>;
   readonly onSelectionChange: (next: ReadonlySet<string>) => void;
 }) {
+  const { t } = useDomainI18n(onboardingMessages);
   const { repositories, other } = groupOnboardingProjects(candidates);
   const setKeys = (keys: ReadonlyArray<string>, checked: boolean) => {
     const next = new Set(selectedKeys);
@@ -1603,9 +1687,16 @@ function ImportCandidateList({
             />
             <CollapsibleTrigger className="group flex min-w-0 flex-1 items-center gap-1.5 text-left">
               <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground transition-transform group-data-panel-open:rotate-90" />
-              <span className="truncate text-sm text-muted-foreground">Other folders</span>
+              <span className="truncate text-sm text-muted-foreground">
+                {t("wizard.import.otherFolders")}
+              </span>
               <span className="ml-auto shrink-0 text-xs text-muted-foreground tabular-nums">
-                {other.length} {other.length === 1 ? "folder" : "folders"}
+                {t(
+                  other.length === 1
+                    ? "wizard.import.folderCountSingular"
+                    : "wizard.import.folderCountPlural",
+                  { count: other.length },
+                )}
               </span>
             </CollapsibleTrigger>
           </div>
@@ -1764,8 +1855,10 @@ function ImportRowMeta({
   readonly threadCount: number;
   readonly lastActiveAt: string | null;
 }) {
+  const { t } = useDomainI18n(onboardingMessages);
   const relative = lastActiveAt === null ? null : formatRelativeTime(lastActiveAt);
-  const age = relative === null ? "" : relative.suffix === null ? "now" : relative.value;
+  const age =
+    relative === null ? "" : relative.suffix === null ? t("wizard.import.timeNow") : relative.value;
   return (
     <span className="ml-auto grid shrink-0 grid-cols-[1rem_1rem_1rem_2.5rem_2.25rem] items-center gap-x-1 text-xs text-muted-foreground tabular-nums">
       {AgentSessionSource.literals.map((source) => (
@@ -1789,6 +1882,7 @@ function ImportRowMeta({
 
 /** The desktop app links `lancer` on a fresh install; this puts its folder on PATH when it is not. */
 function CliPathSetup() {
+  const { t } = useDomainI18n(onboardingMessages);
   const { state, busy, run } = useDesktopCliCommand();
   const setup = state?.pathSetup;
   if (!setup) return null;
@@ -1797,19 +1891,21 @@ function CliPathSetup() {
       <p className="text-sm text-muted-foreground">
         {setup.added ? (
           <>
-            Added to {setup.file}. Open a new terminal to use{" "}
-            <code className="font-mono">lancer</code>.
+            {t("wizard.cli.addedPrefix", { file: setup.file })}
+            <code className="font-mono">lancer</code>
+            {t("wizard.cli.addedSuffix")}
           </>
         ) : (
           <>
-            Use <code className="font-mono">lancer</code> from any terminal. Adds one line to{" "}
-            {setup.file}.
+            {t("wizard.cli.notAddedPrefix")}
+            <code className="font-mono">lancer</code>
+            {t("wizard.cli.notAddedSuffix", { file: setup.file })}
           </>
         )}
       </p>
       {setup.added ? null : (
         <Button size="sm" variant="outline" disabled={busy} onClick={() => run("addToPath")}>
-          Add to PATH
+          {t("wizard.cli.addToPath")}
         </Button>
       )}
     </div>
