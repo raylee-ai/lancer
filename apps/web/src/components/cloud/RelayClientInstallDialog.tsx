@@ -2,6 +2,8 @@ import { DownloadIcon } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import type { RelayClientInstallProgressStage } from "@lancer/contracts";
 
+import { useDomainI18n } from "~/i18n";
+import { p2CloudGuestMessages } from "~/i18n/domains/p2_cloud_guest";
 import {
   completeRelayClientInstallDialogClose,
   readRelayClientInstallDialogState,
@@ -18,20 +20,22 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
-const installSteps: ReadonlyArray<{
+
+const installSteps = [
+  { stage: "checking", key: "relayInstall.stepChecking" },
+  { stage: "waiting_for_lock", key: "relayInstall.stepWaitingForLock" },
+  { stage: "downloading", key: "relayInstall.stepDownloading" },
+  { stage: "verifying", key: "relayInstall.stepVerifying" },
+  { stage: "installing", key: "relayInstall.stepInstalling" },
+  { stage: "validating", key: "relayInstall.stepValidating" },
+  { stage: "activating", key: "relayInstall.stepActivating" },
+] as const satisfies ReadonlyArray<{
   readonly stage: RelayClientInstallProgressStage;
-  readonly label: string;
-}> = [
-  { stage: "checking", label: "Checking current installation" },
-  { stage: "waiting_for_lock", label: "Waiting for installer" },
-  { stage: "downloading", label: "Downloading relay client" },
-  { stage: "verifying", label: "Verifying download" },
-  { stage: "installing", label: "Installing relay client" },
-  { stage: "validating", label: "Validating executable" },
-  { stage: "activating", label: "Activating installation" },
-];
+  readonly key: keyof typeof p2CloudGuestMessages;
+}>;
 
 export function RelayClientInstallDialog() {
+  const { t } = useDomainI18n(p2CloudGuestMessages);
   const state = useSyncExternalStore(
     subscribeRelayClientInstallDialog,
     readRelayClientInstallDialogState,
@@ -65,12 +69,12 @@ export function RelayClientInstallDialog() {
             <DownloadIcon aria-hidden className="size-4.5 text-muted-foreground" />
           </div>
           <DialogTitle>
-            {isInstalling ? "Installing relay client" : "Install relay client?"}
+            {isInstalling ? t("relayInstall.titleInstalling") : t("relayInstall.titleConfirm")}
           </DialogTitle>
           <DialogDescription>
             {isInstalling
-              ? "Lancer is preparing this environment for secure access through T3 Connect."
-              : "Lancer needs the relay client to make this environment available through T3 Connect."}
+              ? t("relayInstall.descriptionInstalling")
+              : t("relayInstall.descriptionConfirm")}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel scrollFade={false}>
@@ -78,28 +82,34 @@ export function RelayClientInstallDialog() {
             <div className="space-y-2.5">
               <div className="flex items-center justify-between gap-3 text-sm">
                 <p aria-live="polite" className="font-medium text-foreground">
-                  {activeStep?.label}
+                  {activeStep ? t(activeStep.key) : undefined}
                 </p>
                 <p className="shrink-0 tabular-nums text-muted-foreground">
-                  {activeStepIndex + 1} of {installSteps.length}
+                  {t("relayInstall.stepProgress", {
+                    current: activeStepIndex + 1,
+                    total: installSteps.length,
+                  })}
                 </p>
               </div>
               <progress
-                aria-label="Relay client installation progress"
+                aria-label={t("relayInstall.progressAria")}
                 className="h-2 w-full appearance-none overflow-hidden rounded-full bg-muted [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary"
                 max={installSteps.length}
                 value={activeStepIndex + 1}
               />
               <p className="text-xs leading-relaxed text-muted-foreground">
-                Keep Lancer open while the relay client is installed.
+                {t("relayInstall.keepOpenHint")}
               </p>
             </div>
           ) : (
             <div className="rounded-xl border border-border/70 bg-muted/35 p-3">
-              <p className="text-sm font-medium text-foreground">Managed relay client</p>
+              <p className="text-sm font-medium text-foreground">
+                {t("relayInstall.managedClientTitle")}
+              </p>
               <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                Lancer will download and install version{" "}
-                {view.status === "confirming" ? view.version : ""} locally.
+                {t("relayInstall.managedClientDescription", {
+                  version: view.status === "confirming" ? view.version : "",
+                })}
               </p>
             </div>
           )}
@@ -110,10 +120,10 @@ export function RelayClientInstallDialog() {
               variant="outline"
               onClick={() => respondToRelayClientInstallConfirmation(false)}
             >
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button onClick={() => respondToRelayClientInstallConfirmation(true)}>
-              Download and install
+              {t("relayInstall.downloadAndInstall")}
             </Button>
           </DialogFooter>
         ) : null}

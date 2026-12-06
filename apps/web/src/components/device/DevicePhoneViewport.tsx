@@ -1,12 +1,11 @@
 import { useEffect, useRef } from "react";
 import type { PhoneViewer } from "@lancer/client-runtime/device/phone-viewer";
-import type {
-  DeviceAccessorySource,
-  DeviceModelSource,
-} from "@lancer/client-runtime/device/model";
+import type { DeviceAccessorySource, DeviceModelSource } from "@lancer/client-runtime/device/model";
 import type { DeviceShapeProfile } from "@lancer/client-runtime/device/shape-profile";
 import type { createPhoneInteraction } from "@lancer/client-runtime/device/phone-interaction";
 import type { DeviceScreenSize, DeviceStreamClient } from "@lancer/client-runtime/device/stream";
+import { useDomainI18n } from "~/i18n";
+import { p2DevicePreviewMessages } from "~/i18n/domains/p2_device_preview";
 import { mountDeviceViewer } from "./mountDeviceViewer";
 
 const loadPhoneViewer = () => import("@lancer/client-runtime/device/phone-viewer");
@@ -24,6 +23,7 @@ export function DevicePhoneViewport(props: {
   readonly foldAngle: number | null;
   readonly onUnavailable: () => void;
 }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   const viewerRef = useRef<PhoneViewer | null>(null);
   const interactionRef = useRef<ReturnType<typeof createPhoneInteraction> | null>(null);
   const screenRef = useRef(props.screen);
@@ -101,7 +101,7 @@ export function DevicePhoneViewport(props: {
         />
         <canvas
           ref={mountViewer}
-          aria-label="Interactive 3D device. Drag the screen to interact. Drag outside it or swipe with two fingers to turn."
+          aria-label={t("devicePhone.viewportAriaLabel")}
           className="size-full touch-none"
           onPointerDown={(event) => {
             if (event.button !== 0) return;

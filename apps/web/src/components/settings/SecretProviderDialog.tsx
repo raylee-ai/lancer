@@ -3,6 +3,8 @@ import * as Result from "effect/Result";
 import { useState } from "react";
 
 import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
+import { useDomainI18n } from "../../i18n";
+import { p2Settings4Messages } from "../../i18n/domains/p2_settings_4";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -35,6 +37,7 @@ export function SecretProviderDialog({
   readonly existingIds: ReadonlySet<string>;
   readonly existing?: { readonly id: SecretProviderId; readonly config: SecretProviderConfig };
 }) {
+  const { t } = useDomainI18n(p2Settings4Messages);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [draft, setDraft] = useState<SecretProviderDraft>(
     existing ? draftFromSecretProvider(existing.config) : { name: "", account: "" },
@@ -67,11 +70,12 @@ export function SecretProviderDialog({
       <DialogPopup className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {existing ? `Edit ${existing.config.label}` : "Add a 1Password provider"}
+            {existing
+              ? t("secretProvider.editTitle", { label: existing.config.label })
+              : t("secretProvider.addTitle")}
           </DialogTitle>
           <DialogDescription>
-            Provider variables on {environmentLabel} can read values from it by name. Values are
-            read with the op CLI on that server when a provider starts.
+            {t("secretProvider.description", { environment: environmentLabel })}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -84,10 +88,10 @@ export function SecretProviderDialog({
             }}
           >
             <div className="grid gap-1.5">
-              <Label htmlFor="secret-provider-name">Name</Label>
+              <Label htmlFor="secret-provider-name">{t("secretProvider.nameLabel")}</Label>
               <Input
                 id="secret-provider-name"
-                placeholder="Personal"
+                placeholder={t("secretProvider.namePlaceholder")}
                 value={draft.name}
                 onChange={(event) => update({ name: event.target.value })}
                 maxLength={64}
@@ -108,7 +112,7 @@ export function SecretProviderDialog({
               ) : null}
             </div>
             <div className="grid gap-1.5">
-              <Label htmlFor="secret-provider-account">Account</Label>
+              <Label htmlFor="secret-provider-account">{t("secretProvider.accountLabel")}</Label>
               <Input
                 id="secret-provider-account"
                 placeholder="my.1password.com"
@@ -130,23 +134,20 @@ export function SecretProviderDialog({
                   {accountError}
                 </p>
               ) : null}
-              <p className="text-xs text-muted-foreground">
-                The account shorthand, sign-in address without https://, or ID that op account list
-                shows.
-              </p>
+              <p className="text-xs text-muted-foreground">{t("secretProvider.accountHint")}</p>
             </div>
           </form>
         </DialogPanel>
         <DialogFooter variant="bare">
           <Button variant="outline" onClick={onClose}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button
             type="submit"
             form="secret-provider-form"
             disabled={submitted && Result.isFailure(result)}
           >
-            {existing ? "Save changes" : "Add provider"}
+            {existing ? t("secretProvider.saveChanges") : t("secretProvider.addProvider")}
           </Button>
         </DialogFooter>
       </DialogPopup>

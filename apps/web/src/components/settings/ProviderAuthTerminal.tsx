@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { GhosttyTerminalSurface } from "../../terminal/ghostty/surface";
 import { ensureLocalApi } from "../../localApi";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { useDomainI18n } from "../../i18n";
+import { p2Settings5Messages } from "../../i18n/domains/p2_settings_5";
 import { terminalThemeFromApp } from "../ThreadTerminalDrawer";
 
 export default function ProviderAuthTerminal({
@@ -14,6 +16,7 @@ export default function ProviderAuthTerminal({
   readonly outputOffset?: number | undefined;
   readonly onResponse: (response: Extract<ProviderAuthResponse, { type: "terminal" }>) => void;
 }) {
+  const { t } = useDomainI18n(p2Settings5Messages);
   const [surface, setSurface] = useState<GhosttyTerminalSurface | null>(null);
   const written = useRef(0);
   const [error, setError] = useState<string | null>(null);
@@ -42,7 +45,7 @@ export default function ProviderAuthTerminal({
         if (/^https?:\/\//i.test(url))
           void ensureLocalApi()
             .shell.openExternal(url)
-            .catch(() => setError("Could not open the provider link."));
+            .catch(() => setError(t("providerAuthTerminal.openLinkFailed")));
       },
     })
       .then((terminal) => {
@@ -54,7 +57,7 @@ export default function ProviderAuthTerminal({
         written.current = 0;
         setSurface(terminal);
       })
-      .catch(() => setError("Could not load the sign-in terminal. Cancel and retry sign-in."));
+      .catch(() => setError(t("providerAuthTerminal.loadTerminalFailed")));
     return () => {
       disposed = true;
       created?.dispose();
@@ -65,7 +68,7 @@ export default function ProviderAuthTerminal({
     <>
       <div
         ref={mountSurface}
-        aria-label="Provider sign-in terminal"
+        aria-label={t("providerAuthTerminal.terminalAriaLabel")}
         className="relative h-64 overflow-hidden rounded-md border border-border"
       />
       {error ? (

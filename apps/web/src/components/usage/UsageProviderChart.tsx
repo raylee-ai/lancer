@@ -10,6 +10,8 @@ import {
   formatTokens,
   formatUsd,
 } from "@lancer/shared/usageFormat";
+import { useDomainI18n } from "~/i18n";
+import { p2UsageMessages } from "~/i18n/domains/p2_usage";
 import { cn } from "~/lib/utils";
 import { PROVIDER_ORDER, PROVIDER_PRESENTATION } from "./usageProviders";
 import { observeResize } from "~/lib/observeResize";
@@ -236,6 +238,7 @@ function UsageChartTooltip({
   readonly loadingProviders: ReadonlySet<UsageProviderKind>;
   readonly format: (value: number) => string;
 }) {
+  const { t } = useDomainI18n(p2UsageMessages);
   const partial = providers.some((provider) => loadingProviders.has(provider));
   return (
     <div
@@ -271,7 +274,7 @@ function UsageChartTooltip({
         );
       })}
       <div className="mt-1 flex items-center justify-between gap-3 border-t border-border pt-1">
-        <span className="text-muted-foreground">Total</span>
+        <span className="text-muted-foreground">{t("common.total")}</span>
         <span className={cn("tabular-nums", partial ? "text-muted-foreground" : "text-foreground")}>
           {format(column?.total ?? 0)}
         </span>
@@ -418,6 +421,7 @@ export function UsageProviderChart({
   timeZone,
   hour12,
 }: UsageProviderChartProps) {
+  const { t } = useDomainI18n(p2UsageMessages);
   const periods = resolution === "hour" ? hours : days;
   const totals: readonly (DailyTotals | HourlyTotals)[] = resolution === "hour" ? hourly : daily;
   const byPeriod = new Map(
@@ -467,7 +471,15 @@ export function UsageProviderChart({
           loadingProviders={loadingProviders}
           format={format}
           formatTooltipPeriod={formatTooltipPeriod}
-          ariaLabel={`${resolution === "hour" ? "Hourly" : "Daily"} ${metric === "tokens" ? "processed tokens" : "cost"} by provider`}
+          ariaLabel={
+            resolution === "hour"
+              ? metric === "tokens"
+                ? t("chart.aria.hourlyTokens")
+                : t("chart.aria.hourlyCost")
+              : metric === "tokens"
+                ? t("chart.aria.dailyTokens")
+                : t("chart.aria.dailyCost")
+          }
         >
           {scale.ticks.map((tick) => {
             const y = toY(tick);

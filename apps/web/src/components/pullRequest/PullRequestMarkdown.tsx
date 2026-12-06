@@ -11,6 +11,8 @@ import { createContext, useContext } from "react";
 import type { PluggableList } from "unified";
 
 import { useAssetUrlRefresh, useAssetUrlState } from "~/assets/assetUrls";
+import { useDomainI18n } from "~/i18n";
+import { p2Pr2Messages } from "~/i18n/domains/p2_pr_2";
 import { cn } from "~/lib/utils";
 import { PULL_REQUESTS_PANEL_REF } from "~/rightPanelStore";
 
@@ -40,6 +42,7 @@ function PullRequestHostVideo({
   fetchUrl: string;
   repository: string | undefined;
 }) {
+  const { t } = useDomainI18n(p2Pr2Messages);
   const resource: AssetResource = {
     _tag: SOURCE_CONTROL_MEDIA_ASSET,
     cwd,
@@ -54,7 +57,7 @@ function PullRequestHostVideo({
     <MediaVideoPlayer
       src={src === null ? null : src + markdownImageSourceFragment(url)}
       originalUrl={url}
-      label="Pull request video"
+      label={t("markdown.videoLabel")}
       className="w-full"
       videoClassName="rounded-lg border border-border/60"
       onRetry={refreshAssetUrl}
@@ -77,6 +80,7 @@ function PullRequestBodySegmentView({
   lineBreaks: boolean;
   onTaskListChange: ((input: { markerOffset: number; checked: boolean }) => void) | undefined;
 }) {
+  const { t } = useDomainI18n(p2Pr2Messages);
   const context = useContext(PullRequestMarkdownContext);
   const repository = context?.repository ?? undefined;
   if (segment.kind === "table") {
@@ -156,7 +160,7 @@ function PullRequestBodySegmentView({
         key={`${segment.id}:${segment.url}`}
         src={segment.url}
         originalUrl={segment.url}
-        label="Pull request video"
+        label={t("markdown.videoLabel")}
         className="w-full"
         videoClassName="rounded-lg border border-border/60"
       />
@@ -172,7 +176,9 @@ function PullRequestBodySegmentView({
     >
       <PaperclipIcon aria-hidden className="size-3.5 shrink-0 text-muted-foreground" />
       <span className="min-w-0 flex-1 truncate">
-        Open attachment on {hostMedia?.definition.label ?? new URL(segment.url).hostname}
+        {t("markdown.openAttachment", {
+          host: hostMedia?.definition.label ?? new URL(segment.url).hostname,
+        })}
       </span>
       <ExternalLinkIcon aria-hidden className="size-3 shrink-0 text-muted-foreground" />
     </a>

@@ -1,5 +1,8 @@
 import type { DesktopSnapShotState } from "@lancer/contracts";
 
+import { getUiLocale, translateMessage, type UiLocale } from "../../i18n";
+import { snapShotMetaMessages } from "../../i18n/domains/snapShotMeta";
+
 export type CaptureSetupStep = "access" | "shortcut";
 
 export function captureSetupDesktopName(state: DesktopSnapShotState): string | undefined {
@@ -49,7 +52,10 @@ export function captureSetupMacPermissionsReady(
   return permissions.screenRecording && (!includeAccessibility || permissions.accessibility);
 }
 
-export function captureSetupCheckMessage(state: DesktopSnapShotState): string {
+export function captureSetupCheckMessage(
+  state: DesktopSnapShotState,
+  locale: UiLocale = getUiLocale(),
+): string {
   const backend = captureSetupBackend(state);
   const gnome = backend === "gnome";
   if (
@@ -58,13 +64,19 @@ export function captureSetupCheckMessage(state: DesktopSnapShotState): string {
     (backend === "kde" && state.kdeHelper?.status === "error") ||
     (backend === "hyprland" && state.hyprlandHelper?.status === "error")
   )
-    return "Still unable to check access. See Advanced for help.";
-  if (captureSetupBackend(state) === "picker") return "Ready. You'll choose a window each time.";
-  if (gnome && state.gnomeExtension?.status === "restart-required")
-    return "Still waiting for you to sign out and back in.";
-  return captureSetupAccessReady(state)
-    ? "Ready. Continue to choose your shortcut."
-    : "Not ready yet. Finish the step above.";
+    return translateMessage(snapShotMetaMessages, "check.stillUnable", undefined, locale);
+  if (captureSetupBackend(state) === "picker") {
+    return translateMessage(snapShotMetaMessages, "check.readyPicker", undefined, locale);
+  }
+  if (gnome && state.gnomeExtension?.status === "restart-required") {
+    return translateMessage(snapShotMetaMessages, "check.waitingSignOut", undefined, locale);
+  }
+  return translateMessage(
+    snapShotMetaMessages,
+    captureSetupAccessReady(state) ? "check.readyShortcut" : "check.notReady",
+    undefined,
+    locale,
+  );
 }
 
 export function captureSetupShortcutReady(state: DesktopSnapShotState, unsaved: boolean): boolean {

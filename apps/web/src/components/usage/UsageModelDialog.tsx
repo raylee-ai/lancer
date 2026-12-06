@@ -1,6 +1,8 @@
 import { formatPercent, formatTokens, formatUsd } from "@lancer/shared/usageFormat";
 import { isModelCostUnknown, type ModelTotals } from "@lancer/shared/usageMerge";
 
+import { useDomainI18n } from "../../i18n";
+import { p2UsageMessages } from "../../i18n/domains/p2_usage";
 import { mergeAnsweredUsage, type EnvironmentUsageStatus } from "../../state/usage";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Button } from "../ui/button";
@@ -14,7 +16,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { UsageProviderChart, type UsageChartMetric } from "./UsageProviderChart";
-import { UsageShareBar } from "./UsageShareBar";
+import { UsageShareBar, type ShareSegment } from "./UsageShareBar";
 import {
   cacheHitRate,
   costPerMillionTokens,
@@ -23,6 +25,17 @@ import {
   tokenTypeSegments,
 } from "./usageBreakdown";
 import { PROVIDER_PRESENTATION } from "./usageProviders";
+
+const SEGMENT_LABEL_KEYS: Readonly<Record<string, keyof typeof p2UsageMessages>> = {
+  Input: "breakdown.input",
+  "Cache read": "breakdown.cacheRead",
+  "Cache write": "breakdown.cacheWrite",
+  Output: "breakdown.output",
+  Other: "breakdown.other",
+  Standard: "breakdown.standard",
+  Fast: "breakdown.fast",
+  Ultrafast: "breakdown.ultrafast",
+};
 
 export interface UsageChartWindow {
   readonly days: readonly string[];
@@ -48,6 +61,12 @@ export function UsageModelDialog({
   readonly onSetPrice: () => void;
   readonly onClose: () => void;
 }) {
+  const { t } = useDomainI18n(p2UsageMessages);
+  const localizeSegments = (segments: readonly ShareSegment[]) =>
+    segments.map((segment) => {
+      const key = SEGMENT_LABEL_KEYS[segment.label];
+      return key ? { ...segment, label: t(key) } : segment;
+    });
   const usage = mergeAnsweredUsage(
     environments,
     (bucket) => bucket.provider === model.provider && bucket.model === model.model,
@@ -58,10 +77,15 @@ export function UsageModelDialog({
   const hitRate = cacheHitRate(model);
   const perMillion = costPerMillionTokens(model);
   const stats = [
-    { label: "Cost", value: costUnknown ? "Unpriced" : formatUsd(model.costUsd) },
-    { label: "Tokens", value: formatTokens(model.totalTokens) },
-    perMillion === null ? null : { label: "Per 1M tokens", value: formatUsd(perMillion) },
-    hitRate === null ? null : { label: "Cache hit", value: formatPercent(hitRate) },
+    {
+      label: t("common.cost"),
+      value: costUnknown ? t("common.unpriced") : formatUsd(model.costUsd),
+    },
+    { label: t("common.tokens"), value: formatTokens(model.totalTokens) },
+    perMillion === null
+      ? null
+      : { label: t("modelDialog.perMillionTokens"), value: formatUsd(perMillion) },
+    hitRate === null ? null : { label: t("modelDialog.cacheHit"), value: formatPercent(hitRate) },
   ].filter((stat) => stat !== null);
 
   return (
@@ -83,7 +107,9 @@ export function UsageModelDialog({
           </div>
           <DialogDescription>
             {presentation.label}
-            {costUnknown ? "" : ` · ${formatPercent(model.costShare)} of cost`}
+            {costUnknown
+              ? ""
+              : t("modelDialog.shareOfCost", { share: formatPercent(model.costShare) })}
           </DialogDescription>
         </DialogHeader>
         <DialogPanel>
@@ -114,20 +140,20 @@ export function UsageModelDialog({
             <div className="grid gap-x-10 gap-y-8 sm:grid-cols-2">
               {costUnknown ? null : (
                 <UsageShareBar
-                  label="Cost by type"
-                  segments={costTypeSegments(usage.categoryCost)}
+                  label={t("breakdown.costByType")}
+                  segments={localizeSegments(costTypeSegments(usage.categoryCost))}
                   format={formatUsd}
                 />
               )}
               <UsageShareBar
-                label="Tokens by type"
-                segments={tokenTypeSegments(model.tokens)}
+                label={t("breakdown.tokensByType")}
+                segments={localizeSegments(tokenTypeSegments(model.tokens))}
                 format={formatTokens}
               />
               {usage.speedCost.fast + usage.speedCost.ultrafast > 0 ? (
                 <UsageShareBar
-                  label="Cost by speed"
-                  segments={speedCostSegments(usage.speedCost)}
+                  label={t("breakdown.costBySpeed")}
+                  segments={localizeSegments(speedCostSegments(usage.speedCost))}
                   format={formatUsd}
                   aside={<SpeedPremium premiumUsd={usage.speedCost.premium} />}
                 />
@@ -138,9 +164,9 @@ export function UsageModelDialog({
         {model.unpricedTokens > 0 ? (
           <DialogFooter variant="bare" className="items-center sm:justify-between">
             <span className="text-xs text-muted-foreground">
-              {formatTokens(model.unpricedTokens)} tokens have no known price
+              {t("modelDialog.unpricedTokensNotice", { count: formatTokens(model.unpricedTokens) })}
             </span>
-            <Button onClick={onSetPrice}>Set price</Button>
+            <Button onClick={onSetPrice}>{t("modelDialog.setPrice")}</Button>
           </DialogFooter>
         ) : null}
       </DialogPopup>
@@ -149,9 +175,11 @@ export function UsageModelDialog({
 }
 
 export function SpeedPremium({ premiumUsd }: { readonly premiumUsd: number }) {
+  const { t } = useDomainI18n(p2UsageMessages);
   return (
     <span className="text-xs text-muted-foreground">
-      Premium <span className="text-foreground tabular-nums">{formatUsd(premiumUsd)}</span>
+      {t("modelDialog.premium")}{" "}
+      <span className="text-foreground tabular-nums">{formatUsd(premiumUsd)}</span>
     </span>
   );
 }

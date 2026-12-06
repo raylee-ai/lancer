@@ -11,6 +11,8 @@ import { useState, type ReactNode } from "react";
 import { usesChatGptSharing } from "@lancer/shared/usageLimits";
 
 import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { useDomainI18n } from "../../i18n";
+import { p2Settings1Messages } from "../../i18n/domains/p2_settings_1";
 import { randomUUID } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -36,6 +38,7 @@ export function AddCodexAccountDialog({
     | undefined;
   readonly renderSetup: (instanceId: ProviderInstanceId, provider: ServerProvider) => ReactNode;
 }) {
+  const { t } = useDomainI18n(p2Settings1Messages);
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const settings = useEnvironmentSettings(environmentId);
   const providers = useAtomValue(serverEnvironment.providersValueAtom(environmentId));
@@ -93,15 +96,18 @@ export function AddCodexAccountDialog({
     >
       <WizardPopup size="wide">
         <WizardHeader
-          title={instanceId ? displayName : "Add ChatGPT account"}
-          description="Each account has its own Codex instance and sign-in. Choose the other account on the sign-in page."
+          title={instanceId ? displayName : t("addCodex.title")}
+          description={t("addCodex.description")}
         />
         <WizardPanel>
           {instanceId ? (
             provider?.setup ? (
               renderSetup(instanceId, provider)
             ) : (
-              <SettingsRow title="Codex runtime" description="Preparing managed setup." />
+              <SettingsRow
+                title={t("addCodex.runtimeTitle")}
+                description={t("addCodex.runtimeDescription")}
+              />
             )
           ) : (
             <form
@@ -113,15 +119,15 @@ export function AddCodexAccountDialog({
               }}
             >
               <SettingsRow
-                title="Account name"
-                description="Shown in the provider list and model picker."
+                title={t("addCodex.accountNameTitle")}
+                description={t("addCodex.accountNameDescription")}
                 control={
                   <Input
-                    aria-label="Account name"
+                    aria-label={t("addCodex.accountNameTitle")}
                     value={name}
                     disabled={pending}
                     onChange={(event) => setName(event.target.value)}
-                    placeholder="e.g. Personal or Work"
+                    placeholder={t("addCodex.accountNamePlaceholder")}
                   />
                 }
               />
@@ -132,19 +138,19 @@ export function AddCodexAccountDialog({
         <WizardFooter>
           {instanceId ? (
             <Button variant="outline" onClick={onClose}>
-              Finish later
+              {t("addCodex.finishLater")}
             </Button>
           ) : (
             <>
               <Button variant="outline" disabled={pending} onClick={onClose}>
-                Cancel
+                {t("common.cancel")}
               </Button>
               <Button
                 type="submit"
                 form="add-codex-account"
                 disabled={pending || !name.trim() || !canManageProviders}
               >
-                {pending ? "Adding account…" : "Continue"}
+                {pending ? t("addCodex.addingAccount") : t("common.continue")}
               </Button>
             </>
           )}

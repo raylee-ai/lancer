@@ -128,6 +128,9 @@ import {
   resolveRemoteOperateAccess,
   resolveSelectedProviderEnvironmentId,
 } from "./ProviderSettingsPanel.logic";
+import { translateMessage, useDomainI18n, type UiLocale } from "../../i18n";
+import { settingsMessages } from "../../i18n/domains/settings";
+import { sidebarMessages } from "../../i18n/domains/sidebar";
 
 function providerInstanceName(instance: ProviderInstanceConfig): string {
   return (
@@ -141,7 +144,10 @@ async function confirmProviderInstanceRemoval(
   question: string,
   consequence = "",
 ): Promise<boolean> {
-  const message = `${question}\nIts saved settings, including any custom binary path, will be removed.${consequence}`;
+  const message = translateMessage(settingsMessages, "providers.confirmRemovalBody", {
+    question,
+    consequence,
+  });
   const confirmed = await settlePromise(() =>
     ensureLocalApi().dialogs.confirm(message, { variant: "destructive" }),
   );
@@ -174,6 +180,7 @@ function configuredBinaryPath(config: unknown): string {
 
 // Subscribe only in the label because every status push restamps all providers' checkedAt.
 function ProviderLastChecked({ environmentId }: { environmentId: EnvironmentId }) {
+  const { locale, t } = useDomainI18n(settingsMessages);
   const serverProviders =
     useAtomValue(serverEnvironment.providersValueAtom(environmentId)) ?? EMPTY_SERVER_PROVIDERS;
   const lastCheckedAt =
@@ -190,29 +197,69 @@ function ProviderLastChecked({ environmentId }: { environmentId: EnvironmentId }
   }
 
   if (lastCheckedRelative.status === "invalid") {
-    return <span>Checked unavailable</span>;
+    return <span>{t("providers.lastCheckedUnavailable")}</span>;
+  }
+
+  if (locale === "zh-CN") {
+    if (lastCheckedRelative.value === "just now" && lastCheckedRelative.suffix === null) {
+      return (
+        <span>
+          {t("providers.lastCheckedPrefix")}{" "}
+          {translateMessage(sidebarMessages, "relativeTime.justNow", undefined, locale)}
+        </span>
+      );
+    }
+    if (lastCheckedRelative.suffix === "ago") {
+      const match = /^(\d+)([mhd])$/.exec(lastCheckedRelative.value);
+      if (match) {
+        const count = match[1]!;
+        const unit = match[2];
+        const key =
+          unit === "m"
+            ? "relativeTime.minutesAgo"
+            : unit === "h"
+              ? "relativeTime.hoursAgo"
+              : "relativeTime.daysAgo";
+        return (
+          <span>
+            {t("providers.lastCheckedPrefix")}{" "}
+            {translateMessage(sidebarMessages, key, { count }, locale)}
+          </span>
+        );
+      }
+    }
   }
 
   return (
     <span>
       {lastCheckedRelative.suffix ? (
         <>
-          Checked <span className="font-mono tabular-nums">{lastCheckedRelative.value}</span>{" "}
+          {t("providers.lastCheckedPrefix")}{" "}
+          <span className="font-mono tabular-nums">{lastCheckedRelative.value}</span>{" "}
           {lastCheckedRelative.suffix}
         </>
       ) : (
-        <>Checked {lastCheckedRelative.value}</>
+        <>
+          {t("providers.lastCheckedPrefix")} {lastCheckedRelative.value}
+        </>
       )}
     </span>
   );
 }
 
-function providerEnvironmentDetail(environment: EnvironmentPresentation): string {
-  if (environment.entry.target._tag === "PrimaryConnectionTarget") return "Primary device";
+function providerEnvironmentDetail(environment: EnvironmentPresentation, locale: UiLocale): string {
+  if (environment.entry.target._tag === "PrimaryConnectionTarget") {
+    return translateMessage(settingsMessages, "providers.envDetail.primary", undefined, locale);
+  }
   if (environment.relayManaged) return "T3 Connect";
   if (environment.entry.target._tag === "SshConnectionTarget") return "SSH";
-  if (isDesktopLocalConnectionTarget(environment.entry.target)) return "Local device";
-  return environment.displayUrl ?? "Remote device";
+  if (isDesktopLocalConnectionTarget(environment.entry.target)) {
+    return translateMessage(settingsMessages, "providers.envDetail.local", undefined, locale);
+  }
+  return (
+    environment.displayUrl ??
+    translateMessage(settingsMessages, "providers.envDetail.remote", undefined, locale)
+  );
 }
 
 const providerCardHeightClassName =
@@ -265,16 +312,17 @@ function EnvironmentUnavailablePlaceholder({
   readonly access: Exclude<ProviderEnvironmentAccess, { kind: "editable" | "read-only" }>;
   readonly deviceTabs?: ReactNode;
 }) {
+  const { t } = useDomainI18n(settingsMessages);
   const isLoading = access.kind === "loading";
   const title = isLoading
-    ? "Loading provider settings"
+    ? t("providers.unavailable.loadingTitle")
     : access.kind === "error"
-      ? "Could not connect to this device"
-      : "Provider settings are unavailable";
+      ? t("providers.unavailable.errorTitle")
+      : t("providers.unavailable.defaultTitle");
   const description = isLoading
     ? access.reason === "permissions"
-      ? "Checking what this session is allowed to change."
-      : `Waiting for ${environment.label}'s configuration.`
+      ? t("providers.unavailable.checkingPermissions")
+      : t("providers.unavailable.waitingConfig", { label: environment.label })
     : connectionStatusTitle(environment.connection);
   const error = isLoading ? null : environment.connection.error;
   // Wedged devices can remain here indefinitely; a spinner would continuously repaint.
@@ -318,6 +366,7 @@ export function ProviderSettingsPanel(target: ProviderSettingsTarget) {
 }
 
 function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
+  const { locale, t } = useDomainI18n(settingsMessages);
   const { environments, isReady } = useEnvironments();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   const searchTargetId = useSettingsSearchTargetId();
@@ -375,7 +424,7 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
     !target.scoped && !onlyPrimaryDevice && options.length > 0 ? (
       <ScrollArea radius="none" hideScrollbars scrollFade className="h-11 min-w-0 flex-1">
         <ToggleGroup
-          aria-label="Devices"
+          aria-label={t("providers.devicesAriaLabel")}
           variant="segmented"
           className="my-2"
           value={effectiveEnvironmentId ? [effectiveEnvironmentId] : []}
@@ -386,7 +435,7 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
         >
           {options.map((environment) => {
             const machine = resolveEnvironmentMachineKind(environment.serverConfig);
-            const detail = providerEnvironmentDetail(environment);
+            const detail = providerEnvironmentDetail(environment, locale);
             const statusText = connectionStatusTitle(environment.connection);
             return (
               <Tooltip key={environment.environmentId}>
@@ -427,18 +476,16 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
         <ProviderSettingsPlaceholder
           deviceTabs={deviceTabs}
           icon={<EnvironmentMachineIcon kind={resolveEnvironmentMachineKind(null)} />}
-          title="Device unavailable"
-          description="Reconnect this device to set up its provider, or select another device."
+          title={t("providers.deviceUnavailableTitle")}
+          description={t("providers.deviceUnavailableDescription")}
         />
       ) : null}
       {options.length === 0 && !targetEnvironmentMissing ? (
         <ProviderSettingsPlaceholder
           icon={<EnvironmentMachineIcon kind={resolveEnvironmentMachineKind(null)} />}
-          title={isReady ? "No connected devices" : "Loading devices"}
+          title={isReady ? t("providers.noDevicesTitle") : t("providers.loadingDevicesTitle")}
           description={
-            isReady
-              ? "Connect an execution environment before configuring providers."
-              : "Reading connected execution environments."
+            isReady ? t("providers.noDevicesDescription") : t("providers.loadingDevicesDescription")
           }
         />
       ) : null}
@@ -546,6 +593,7 @@ export function EnvironmentProviderSettings({
   readonly projectIds?: readonly ProjectId[];
   readonly readOnly?: boolean;
 }) {
+  const { t } = useDomainI18n(settingsMessages);
   const settings = useEnvironmentSettings(environmentId);
   const managedPolicy = useManagedPolicy(environmentId);
   // A policy that allows no provider leaves nothing to add.
@@ -596,8 +644,8 @@ export function EnvironmentProviderSettings({
         if (result._tag === "Success" && !result.value.accepted) {
           toastManager.add({
             type: "warning",
-            title: "Authentication request expired",
-            description: "Refresh the provider and start the authentication flow again.",
+            title: t("providers.authExpiredTitle"),
+            description: t("providers.authExpiredDescription"),
           });
           return;
         }
@@ -605,9 +653,9 @@ export function EnvironmentProviderSettings({
           const error = squashAtomCommandFailure(result);
           toastManager.add({
             type: "error",
-            title: "Could not continue authentication",
+            title: t("providers.authContinueErrorTitle"),
             description:
-              error instanceof Error ? error.message : "The authentication request expired.",
+              error instanceof Error ? error.message : t("providers.authContinueErrorFallback"),
           });
         }
       });
@@ -679,11 +727,11 @@ export function EnvironmentProviderSettings({
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: `Could not update ${PROVIDER_DISPLAY_NAMES[candidate.driver] ?? candidate.driver}`,
+            title: t("providers.updateErrorTitle", {
+              name: PROVIDER_DISPLAY_NAMES[candidate.driver] ?? candidate.driver,
+            }),
             description:
-              error instanceof Error
-                ? error.message
-                : "The provider update command could not be started.",
+              error instanceof Error ? error.message : t("providers.updateErrorFallback"),
           }),
         );
       }
@@ -803,8 +851,8 @@ export function EnvironmentProviderSettings({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: "Could not update provider instance",
-        description: error instanceof Error ? error.message : "The settings update failed.",
+        title: t("providers.instanceUpdateErrorTitle"),
+        description: error instanceof Error ? error.message : t("providers.settingsUpdateFailed"),
       });
     }
   };
@@ -836,7 +884,7 @@ export function EnvironmentProviderSettings({
   const deleteInstance = useStableCallback(
     async (instanceId: ProviderInstanceId, instance: ProviderInstanceConfig) => {
       const confirmed = await confirmProviderInstanceRemoval(
-        `Remove the ${providerInstanceName(instance)} provider instance?`,
+        t("providers.confirmDeleteQuestion", { name: providerInstanceName(instance) }),
       );
       if (!confirmed) return;
       const updateResult = await persistProviderInstance({
@@ -847,8 +895,8 @@ export function EnvironmentProviderSettings({
         const error = squashAtomCommandFailure(updateResult);
         toastManager.add({
           type: "error",
-          title: "Could not delete provider instance",
-          description: error instanceof Error ? error.message : "The settings update failed.",
+          title: t("providers.instanceDeleteErrorTitle"),
+          description: error instanceof Error ? error.message : t("providers.settingsUpdateFailed"),
         });
         return;
       }
@@ -867,8 +915,9 @@ export function EnvironmentProviderSettings({
         const error = squashAtomCommandFailure(uninstallResult);
         toastManager.add({
           type: "warning",
-          title: "Provider deleted, but managed files remain",
-          description: error instanceof Error ? error.message : "Managed binary cleanup failed.",
+          title: t("providers.managedFilesRemainTitle"),
+          description:
+            error instanceof Error ? error.message : t("providers.managedFilesRemainFallback"),
         });
       }
     },
@@ -881,8 +930,8 @@ export function EnvironmentProviderSettings({
       resolveProviderInstanceEnabled(instance) &&
       !resolveProviderInstanceEnabled({ driver: driverKind });
     const confirmed = await confirmProviderInstanceRemoval(
-      `Reset the ${providerInstanceName(instance)} provider to its defaults?`,
-      turnsOff ? " It will also be turned off." : "",
+      t("providers.confirmResetQuestion", { name: providerInstanceName(instance) }),
+      turnsOff ? t("providers.confirmResetTurnsOff") : "",
     );
     if (!confirmed) return;
     const result = await persistProviderInstance({ operation: "remove", instanceId });
@@ -890,8 +939,8 @@ export function EnvironmentProviderSettings({
       const error = squashAtomCommandFailure(result);
       toastManager.add({
         type: "error",
-        title: "Could not reset provider instance",
-        description: error instanceof Error ? error.message : "The settings update failed.",
+        title: t("providers.instanceResetErrorTitle"),
+        description: error instanceof Error ? error.message : t("providers.settingsUpdateFailed"),
       });
     }
   });
@@ -984,13 +1033,13 @@ export function EnvironmentProviderSettings({
                     size="icon-xs"
                     variant="ghost-muted"
                     onClick={() => setIsAddInstanceDialogOpen(true)}
-                    aria-label="Add provider"
+                    aria-label={t("providers.addProvider")}
                   >
                     <PlusIcon />
                   </Button>
                 }
               />
-              <TooltipPopup side="top">Add provider</TooltipPopup>
+              <TooltipPopup side="top">{t("providers.addProvider")}</TooltipPopup>
             </Tooltip>
           ) : null
         }
@@ -1009,10 +1058,10 @@ export function EnvironmentProviderSettings({
                     onClick={() => void refreshProviders()}
                   >
                     <RefreshIcon refreshing={isRefreshingProviders} />
-                    <span className="sr-only">Refresh provider status</span>
+                    <span className="sr-only">{t("providers.refreshStatus")}</span>
                     <span className="hidden min-w-0 truncate sm:inline">
                       {isRefreshingProviders ? (
-                        "Refreshing providers"
+                        t("providers.refreshing")
                       ) : (
                         <ProviderLastChecked environmentId={environmentId} />
                       )}
@@ -1020,7 +1069,7 @@ export function EnvironmentProviderSettings({
                   </Button>
                 }
               />
-              <TooltipPopup side="top">Refresh provider status</TooltipPopup>
+              <TooltipPopup side="top">{t("providers.refreshStatus")}</TooltipPopup>
             </Tooltip>
           </div>
         }
@@ -1031,8 +1080,10 @@ export function EnvironmentProviderSettings({
         {readOnly ? (
           <SettingsGroup divided={false} className="overflow-hidden">
             <SettingsRow
-              title="Limited permissions"
-              description={`This session can view ${environmentLabel}'s providers but can't change their settings.`}
+              title={t("providers.limitedPermissionsTitle")}
+              description={t("providers.limitedPermissionsDescription", {
+                label: environmentLabel,
+              })}
             />
           </SettingsGroup>
         ) : null}
@@ -1058,7 +1109,7 @@ export function EnvironmentProviderSettings({
                     onClick={() => setIsAddInstanceDialogOpen(true)}
                   >
                     <PlusIcon className="size-4 shrink-0" />
-                    Add provider
+                    {t("providers.addProvider")}
                   </button>
                 ) : null}
               </div>
@@ -1076,8 +1127,8 @@ export function EnvironmentProviderSettings({
             ) : (
               <div className="p-6 text-sm text-muted-foreground">
                 {targetInstanceMissing
-                  ? "This provider instance is no longer available on this device."
-                  : "No providers configured."}
+                  ? t("providers.instanceMissing")
+                  : t("providers.noProvidersConfigured")}
               </div>
             )}
           </div>
@@ -1092,20 +1143,16 @@ export function EnvironmentProviderSettings({
         readOnly={readOnly}
       />
 
-      <SettingsSection title="Advanced">
+      <SettingsSection title={t("providers.section.advanced")}>
         <SettingsRow
           id={searchableSetting("provider-health-check-interval").id}
           title={
             <span className="inline-flex items-center gap-1.5">
               {searchableSetting("provider-health-check-interval").title}
-              <PolicyTooltip>
-                This interval is configured here, then the shared Background activity policy decides
-                whether provider probes may run when the timer fires. Custom intervals appear as
-                Advanced in Maintenance settings.
-              </PolicyTooltip>
+              <PolicyTooltip>{t("providers.healthCheckInterval.tooltip")}</PolicyTooltip>
             </span>
           }
-          description="Refresh provider status, versions, and models in the background. Set to 0 to disable."
+          description={t("providers.healthCheckInterval.description")}
           resetAction={
             providerHealthRefreshIntervalSeconds !== defaultProviderHealthRefreshIntervalSeconds ? (
               <span
@@ -1113,7 +1160,7 @@ export function EnvironmentProviderSettings({
                 className={!canWriteSettings ? "opacity-50" : undefined}
               >
                 <SettingResetButton
-                  label="provider health check interval"
+                  label={t("providers.healthCheckInterval.resetLabel")}
                   onClick={() =>
                     updateSettings(
                       backgroundActivityOverrideSettings(
@@ -1137,7 +1184,7 @@ export function EnvironmentProviderSettings({
               )}
             >
               <IntervalSecondsField
-                label="provider health check interval"
+                label={t("providers.healthCheckInterval.resetLabel")}
                 value={providerHealthRefreshIntervalSeconds}
                 min={0}
                 step={PROVIDER_HEALTH_INTERVAL_STEP_SECONDS}
@@ -1152,7 +1199,9 @@ export function EnvironmentProviderSettings({
                   )
                 }
               />
-              <span className="text-xs text-muted-foreground">seconds</span>
+              <span className="text-xs text-muted-foreground">
+                {t("providers.healthCheckInterval.unitSeconds")}
+              </span>
             </div>
           }
         />
@@ -1250,6 +1299,7 @@ function ProviderInstanceRow({
   readonly favorites: UnifiedSettings["favorites"];
   readonly actions: ProviderInstanceRowActions;
 }) {
+  const { t } = useDomainI18n(settingsMessages);
   const allProjects = useProjects();
   const secretSources = useSecretSources(environmentId);
   const acpProjects =
@@ -1367,8 +1417,8 @@ function ProviderInstanceRow({
           driver === "cursor" &&
           liveProvider?.setup?.canAuthenticate === false ? (
           <SettingsRow
-            title="Cursor account"
-            description="Using CURSOR_API_KEY. Remove it from this provider's environment to use browser sign-in."
+            title={t("providers.cursorAccountTitle")}
+            description={t("providers.cursorAccountDescription")}
           />
         ) : null
       }
@@ -1381,7 +1431,7 @@ function ProviderInstanceRow({
       headerAction={
         mode === "editor" && isDefault && isDirty ? (
           <SettingResetButton
-            label={`${resetLabel} provider settings`}
+            label={t("providers.resetProviderSettingsLabel", { name: resetLabel })}
             onClick={() => actions.resetDefaultInstance(driver)}
           />
         ) : null

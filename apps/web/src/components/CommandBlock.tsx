@@ -2,6 +2,8 @@ import { Check, Copy } from "lucide";
 
 import { MorphIcon } from "~/components/MorphIcon";
 import { useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { useDomainI18n } from "~/i18n";
+import { p2FilesDiffsMiscMessages } from "~/i18n/domains/p2_files_diffs_misc";
 import { cn } from "~/lib/utils";
 
 import { Button } from "./ui/button";
@@ -15,6 +17,7 @@ export function CommandBlock({
   readonly className?: string;
   readonly prominent?: boolean;
 }) {
+  const { t } = useDomainI18n(p2FilesDiffsMiscMessages);
   const { copyToClipboard, isCopied } = useCopyToClipboard({
     timeout: 1500,
     target: "command",
@@ -34,7 +37,7 @@ export function CommandBlock({
       <Button
         size="icon-xs"
         variant="ghost"
-        aria-label="Copy command"
+        aria-label={t("commandBlock.copyCommand")}
         onClick={() => copyToClipboard(command, undefined)}
       >
         <MorphIcon className="size-3.5" icon={isCopied ? Check : Copy} />

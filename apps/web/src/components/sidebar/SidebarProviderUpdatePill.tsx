@@ -5,6 +5,8 @@ import type { ServerProvider } from "@lancer/contracts";
 import { CircleCheckIcon, DownloadIcon, TriangleAlertIcon, XIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState, type CSSProperties } from "react";
 
+import { translateServerText, useDomainI18n, type UiLocale } from "../../i18n";
+import { sidebarMessages } from "../../i18n/domains/sidebar";
 import { primaryServerProvidersAtom } from "../../state/server";
 import {
   getProviderUpdateSidebarPillView,
@@ -42,7 +44,80 @@ function latestProviderCheckedAt(
   );
 }
 
+function localizeProviderUpdateTitle(
+  title: string,
+  t: ReturnType<typeof useDomainI18n<typeof sidebarMessages>>["t"],
+  locale: UiLocale,
+): string {
+  if (locale === "en") return title;
+  const updatingMany = /^Updating (\d+) providers$/.exec(title);
+  if (updatingMany) return t("providerUpdate.updatingMany", { count: updatingMany[1]! });
+  const updatingOne = /^Updating (.+)$/.exec(title);
+  if (updatingOne) return t("providerUpdate.updatingOne", { provider: updatingOne[1]! });
+  const failedMany = /^(\d+) provider updates failed$/.exec(title);
+  if (failedMany) return t("providerUpdate.failedMany", { count: failedMany[1]! });
+  const failedOneVersion = /^(.+) (v\S+) update failed$/.exec(title);
+  if (failedOneVersion) {
+    return t("providerUpdate.failedOneVersion", {
+      provider: failedOneVersion[1]!,
+      version: failedOneVersion[2]!,
+    });
+  }
+  const failedOne = /^(.+) update failed$/.exec(title);
+  if (failedOne) return t("providerUpdate.failedOne", { provider: failedOne[1]! });
+  const unchangedMany = /^(\d+) providers still need updates$/.exec(title);
+  if (unchangedMany) return t("providerUpdate.unchangedMany", { count: unchangedMany[1]! });
+  const unchangedOne = /^(.+) still needs an update$/.exec(title);
+  if (unchangedOne) return t("providerUpdate.unchangedOne", { provider: unchangedOne[1]! });
+  const updatedMany = /^(\d+) providers updated$/.exec(title);
+  if (updatedMany) return t("providerUpdate.updatedMany", { count: updatedMany[1]! });
+  const updatedOneVersion = /^(.+) updated: (.+)$/.exec(title);
+  if (updatedOneVersion) {
+    return t("providerUpdate.updatedOneVersion", {
+      provider: updatedOneVersion[1]!,
+      version: updatedOneVersion[2]!,
+    });
+  }
+  const updatedOne = /^(.+) updated$/.exec(title);
+  if (updatedOne) return t("providerUpdate.updatedOne", { provider: updatedOne[1]! });
+  return translateServerText(title, locale);
+}
+
+function localizeProviderUpdateDescription(
+  description: string,
+  t: ReturnType<typeof useDomainI18n<typeof sidebarMessages>>["t"],
+  locale: UiLocale,
+): string {
+  if (locale === "en") return description;
+  if (description === "New sessions will use the updated provider.") {
+    return t("providerUpdate.updatedOneDesc");
+  }
+  if (description === "New sessions will use the updated providers.") {
+    return t("providerUpdate.updatedManyDesc");
+  }
+  const updatingOne = /^(.+) update in progress\.$/.exec(description);
+  if (updatingOne) return t("providerUpdate.updatingOneDesc", { providers: updatingOne[1]! });
+  const updatingMany = /^(.+) updates are in progress\.$/.exec(description);
+  if (updatingMany) return t("providerUpdate.updatingManyDesc", { providers: updatingMany[1]! });
+  const failed = /^(.+) failed to update\. Check provider settings for details\.$/.exec(
+    description,
+  );
+  if (failed) return t("providerUpdate.failedDesc", { providers: failed[1]! });
+  const unchanged =
+    /^(.+) still (appears|appear) outdated\. Review provider settings for details\.$/.exec(
+      description,
+    );
+  if (unchanged) {
+    return t("providerUpdate.unchangedDesc", {
+      providers: unchanged[1]!,
+      verb: unchanged[2]!,
+    });
+  }
+  return translateServerText(description, locale);
+}
+
 export function SidebarProviderUpdatePill() {
+  const { locale, t } = useDomainI18n(sidebarMessages);
   const navigate = useNavigate();
   const providers = useAtomValue(primaryServerProvidersAtom);
   const [dismissedKeys, setDismissedKeys] = useState<ReadonlySet<string>>(() => new Set());
@@ -138,6 +213,13 @@ export function SidebarProviderUpdatePill() {
     return null;
   }
 
+  const localizedTitle = localizeProviderUpdateTitle(displayedView.title, t, locale);
+  const localizedDescription = localizeProviderUpdateDescription(
+    displayedView.description,
+    t,
+    locale,
+  );
+
   return (
     <div
       className={`group/provider-update relative flex min-h-7 w-full shrink-0 items-center overflow-hidden rounded-lg text-2xs leading-4 font-medium transform-gpu transition-all duration-180 ease-drawer will-change-transform ${
@@ -168,7 +250,7 @@ export function SidebarProviderUpdatePill() {
           render={
             <button
               type="button"
-              aria-label={displayedView.description}
+              aria-label={localizedDescription}
               data-provider-update-main
               className="relative z-[1] flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left"
               onClick={openProviderSettings}
@@ -182,11 +264,11 @@ export function SidebarProviderUpdatePill() {
               ) : (
                 <DownloadIcon className="size-3.5 shrink-0" />
               )}
-              <span className="min-w-0 wrap-break-word">{displayedView.title}</span>
+              <span className="min-w-0 wrap-break-word">{localizedTitle}</span>
             </button>
           }
         />
-        <TooltipPopup side="top">{displayedView.description}</TooltipPopup>
+        <TooltipPopup side="top">{localizedDescription}</TooltipPopup>
       </Tooltip>
       {displayedView.dismissible && (
         <Tooltip>
@@ -194,7 +276,7 @@ export function SidebarProviderUpdatePill() {
             render={
               <button
                 type="button"
-                aria-label="Dismiss provider update notice"
+                aria-label={t("providerUpdate.dismissAriaLabel")}
                 className="relative z-[1] mr-1 flex size-5 shrink-0 cursor-pointer items-center justify-center rounded-md opacity-70 outline-none hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 onClick={() => startExit(displayedView.key, null, displayedView.key)}
               >
@@ -202,7 +284,7 @@ export function SidebarProviderUpdatePill() {
               </button>
             }
           />
-          <TooltipPopup side="top">Dismiss until provider status changes</TooltipPopup>
+          <TooltipPopup side="top">{t("providerUpdate.dismissTooltip")}</TooltipPopup>
         </Tooltip>
       )}
     </div>

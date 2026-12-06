@@ -14,6 +14,8 @@ import {
   alternateComposerDispatchAction,
   resolveComposerDispatchMode,
 } from "@lancer/client-runtime/state/composer-dispatch";
+import { useDomainI18n } from "~/i18n";
+import { p2ChatExt3Messages } from "~/i18n/domains/p2_chat_ext_3";
 
 interface PendingActionState {
   questionIndex: number;
@@ -53,22 +55,26 @@ interface ComposerPrimaryActionsProps {
   onToggleKeepFullHistory?: () => void;
 }
 
-const formatPendingPrimaryActionLabel = (input: {
+const resolvePendingPrimaryActionKey = (input: {
   compact: boolean;
   isLastQuestion: boolean;
   isResponding: boolean;
   questionIndex: number;
 }) => {
   if (input.isResponding) {
-    return "Submitting...";
+    return "primaryActions.submitting" as const;
   }
   if (input.compact) {
-    return input.isLastQuestion ? "Submit" : "Next";
+    return input.isLastQuestion
+      ? ("primaryActions.submit" as const)
+      : ("primaryActions.next" as const);
   }
   if (!input.isLastQuestion) {
-    return "Next question";
+    return "primaryActions.nextQuestion" as const;
   }
-  return input.questionIndex > 0 ? "Submit answers" : "Submit answer";
+  return input.questionIndex > 0
+    ? ("primaryActions.submitAnswers" as const)
+    : ("primaryActions.submitAnswer" as const);
 };
 
 const messageActionPillClassName =
@@ -105,6 +111,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   keepFullHistory = false,
   onToggleKeepFullHistory,
 }: ComposerPrimaryActionsProps) {
+  const { t } = useDomainI18n(p2ChatExt3Messages);
   const pointerFocusProps = preserveComposerFocusOnPointerDown
     ? { onPointerDown: preventPointerFocus }
     : undefined;
@@ -137,7 +144,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
             onClick={() => {
               if (canOperateThread) onInterrupt();
             }}
-            aria-label="Stop generation"
+            aria-label={t("primaryActions.stopGenerationAria")}
           />
         }
       >
@@ -145,7 +152,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           <rect x="2" y="2" width="8" height="8" rx="1.5" />
         </svg>
       </TooltipTrigger>
-      <TooltipPopup>Interrupt</TooltipPopup>
+      <TooltipPopup>{t("primaryActions.interrupt")}</TooltipPopup>
     </Tooltip>
   );
 
@@ -161,7 +168,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
               {...pointerFocusProps}
               onClick={onPreviousPendingQuestion}
               disabled={pendingAction.isResponding}
-              aria-label="Previous question"
+              aria-label={t("primaryActions.previousQuestionAria")}
             >
               <ChevronLeftIcon className="size-3.5" />
             </Button>
@@ -173,7 +180,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
               onClick={onPreviousPendingQuestion}
               disabled={pendingAction.isResponding}
             >
-              Previous
+              {t("primaryActions.previous")}
             </Button>
           )
         ) : null}
@@ -193,12 +200,14 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
                 : !pendingAction.canAdvance))
           }
         >
-          {formatPendingPrimaryActionLabel({
-            compact,
-            isLastQuestion: pendingAction.isLastQuestion,
-            isResponding: pendingAction.isResponding,
-            questionIndex: pendingAction.questionIndex,
-          })}
+          {t(
+            resolvePendingPrimaryActionKey({
+              compact,
+              isLastQuestion: pendingAction.isLastQuestion,
+              isResponding: pendingAction.isResponding,
+              questionIndex: pendingAction.questionIndex,
+            }),
+          )}
         </button>
       </div>
     );
@@ -222,32 +231,46 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const compactsBeforeSend = compactTokens !== null && !keepFullHistory;
 
   const submitLabel = showResume
-    ? "Resume thread"
+    ? t("primaryActions.resumeThread")
     : isEditingQueuedMessage
-      ? "Update queued message"
+      ? t("primaryActions.updateQueuedMessage")
       : compactsBeforeSend
-        ? "Compact and send"
+        ? t("primaryActions.compactAndSend")
         : isQueuing
-          ? "Queue message"
+          ? t("primaryActions.queueMessage")
           : isRunning
-            ? "Steer message"
-            : "Submit message";
+            ? t("primaryActions.steerMessage")
+            : t("primaryActions.submitMessage");
   const submitStatus = isEnvironmentUnavailable
-    ? "Environment disconnected"
+    ? t("primaryActions.environmentDisconnected")
     : (sendDisabledReason ??
       (isPreparingWorktree
-        ? "Preparing worktree"
+        ? t("primaryActions.preparingWorktree")
         : isSendBusy
           ? isEditingQueuedMessage
-            ? "Updating queued message"
-            : "Submitting message"
+            ? t("primaryActions.updatingQueuedMessage")
+            : t("primaryActions.submittingMessage")
           : null));
+  const primaryDispatchLabel = t(`primaryActions.dispatchAction.${followUpBehavior}`);
+  const alternateDispatchLabel = t(`primaryActions.dispatchAction.${alternateAction}`);
+  const modifierLabel = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
   const submitTooltip =
     submitStatus ??
     (compactsBeforeSend
-      ? `Summarize ${compactTokens} tokens of history, then send`
+      ? t("primaryActions.summarizeAndSendTooltip", { tokens: compactTokens })
       : isRunning && !isEditingQueuedMessage && canSteer
-        ? `Click to ${followUpBehavior}, ${isMacPlatform(navigator.platform) ? "⌘" : "Ctrl"}-click${alternateShortcutLabel ? ` or ${alternateShortcutLabel}` : ""} to ${alternateAction}`
+        ? alternateShortcutLabel
+          ? t("primaryActions.followUpTooltipWithShortcut", {
+              primary: primaryDispatchLabel,
+              modifier: modifierLabel,
+              shortcut: alternateShortcutLabel,
+              alternate: alternateDispatchLabel,
+            })
+          : t("primaryActions.followUpTooltip", {
+              primary: primaryDispatchLabel,
+              modifier: modifierLabel,
+              alternate: alternateDispatchLabel,
+            })
         : submitLabel);
 
   const sendButton = (
@@ -321,7 +344,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
               className="flex h-7 shrink-0 cursor-pointer items-center gap-1.5 rounded-(--control-radius) px-2 font-medium text-base text-foreground/80 tabular-nums outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-64 sm:text-sm aria-pressed:bg-accent/60 aria-pressed:text-foreground [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:text-muted-foreground"
               {...pointerFocusProps}
               aria-pressed={!keepFullHistory}
-              aria-label={`Compact ${compactTokens} tokens of history before sending`}
+              aria-label={t("primaryActions.compactBeforeSendAria", { tokens: compactTokens })}
               disabled={!canOperateThread}
               onClick={onToggleKeepFullHistory}
             />
@@ -329,17 +352,21 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         >
           <Minimize2Icon aria-hidden="true" />
           <span className="@max-[480px]/composer-surface:hidden">
-            {keepFullHistory ? "Keep" : "Compact"}
+            {keepFullHistory ? t("primaryActions.keep") : t("primaryActions.compact")}
           </span>
           <span className="text-muted-foreground">{compactTokens}</span>
         </TooltipTrigger>
         <TooltipPopup>
           <div>
             {keepFullHistory
-              ? `Next send keeps all ${compactTokens} tokens.`
-              : `Next send compacts ${compactTokens} tokens first.`}
+              ? t("primaryActions.nextSendKeepsTokens", { tokens: compactTokens })
+              : t("primaryActions.nextSendCompactsTokens", { tokens: compactTokens })}
           </div>
-          <div>{keepFullHistory ? "Click to compact first" : "Click to keep full history"}</div>
+          <div>
+            {keepFullHistory
+              ? t("primaryActions.clickToCompactFirst")
+              : t("primaryActions.clickToKeepFullHistory")}
+          </div>
         </TooltipPopup>
       </Tooltip>
       {children}

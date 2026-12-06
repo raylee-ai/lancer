@@ -13,6 +13,12 @@ import {
   US_SHIFTED_TO_UNSHIFTED_KEYS,
 } from "@lancer/shared/keybindings";
 
+import { getUiLocale, translateMessage, type UiLocale } from "../../i18n";
+import {
+  keybindingsMetaMessages,
+  translateKeybindingCommandZh,
+  translateKeybindingGroupTitle,
+} from "../../i18n/domains/keybindingsMeta";
 import { shortcutConflictKey, shortcutKeyFromEvent } from "../../keybindings";
 import { isMacPlatform } from "../../lib/utils";
 import { METRIC_OPTIONS, WINDOW_OPTIONS } from "../usage/usageShortcuts";
@@ -102,12 +108,17 @@ export function whenAstToExpression(node: KeybindingWhenNode | undefined): strin
   }
 }
 
-export function whenNodeRemoveLabel(node: KeybindingWhenNode, depth: number): string {
-  if (depth === 0) return "Clear all conditions";
+export function whenNodeRemoveLabel(
+  node: KeybindingWhenNode,
+  depth: number,
+  locale: UiLocale = getUiLocale(),
+): string {
+  if (depth === 0)
+    return translateMessage(keybindingsMetaMessages, "when.clearAll", undefined, locale);
   if (node.type === "identifier" || (node.type === "not" && node.node.type === "identifier")) {
-    return "Remove condition";
+    return translateMessage(keybindingsMetaMessages, "when.removeCondition", undefined, locale);
   }
-  return "Remove group and its conditions";
+  return translateMessage(keybindingsMetaMessages, "when.removeGroup", undefined, locale);
 }
 
 function wrapWhenExpression(node: KeybindingWhenNode): string {
@@ -117,6 +128,7 @@ function wrapWhenExpression(node: KeybindingWhenNode): string {
 
 export function parseWhenExpressionDraft(
   expression: string,
+  locale: UiLocale = getUiLocale(),
 ): { ok: true; value: KeybindingWhenNode | undefined } | { ok: false; message: string } {
   const trimmed = expression.trim();
   if (trimmed.length === 0) return { ok: true, value: undefined };
@@ -125,7 +137,12 @@ export function parseWhenExpressionDraft(
   if (!ast) {
     return {
       ok: false,
-      message: "Use variables with !, &&, ||, and parentheses.",
+      message: translateMessage(
+        keybindingsMetaMessages,
+        "when.invalidExpression",
+        undefined,
+        locale,
+      ),
     };
   }
 
@@ -232,6 +249,7 @@ function keybindingGroupFor(command: KeybindingCommand): { id: string; title: st
 
 export function groupKeybindingRows(
   rows: ReadonlyArray<KeybindingRow>,
+  locale: UiLocale = getUiLocale(),
 ): ReadonlyArray<KeybindingGroup> {
   const rowsByGroup = new Map<string, Array<KeybindingRow>>();
   for (const row of rows) {
@@ -242,7 +260,15 @@ export function groupKeybindingRows(
   }
   return [...KEYBINDING_GROUPS, OTHER_KEYBINDING_GROUP].flatMap((group) => {
     const groupRows = rowsByGroup.get(group.id);
-    return groupRows ? [{ id: group.id, title: group.title, rows: groupRows }] : [];
+    return groupRows
+      ? [
+          {
+            id: group.id,
+            title: translateKeybindingGroupTitle(group.id, group.title, locale),
+            rows: groupRows,
+          },
+        ]
+      : [];
   });
 }
 
@@ -297,13 +323,15 @@ export function buildKeybindingRows(
 export function filterKeybindingRows(
   rows: ReadonlyArray<KeybindingRow>,
   query: string,
+  locale: UiLocale = getUiLocale(),
 ): ReadonlyArray<KeybindingRow> {
   const normalizedQuery = query.trim().toLowerCase();
   if (normalizedQuery.length === 0) return rows;
   return rows.filter((row) => {
     return (
       row.command.toLowerCase().includes(normalizedQuery) ||
-      commandLabel(row.command).toLowerCase().includes(normalizedQuery) ||
+      commandLabel(row.command, locale).toLowerCase().includes(normalizedQuery) ||
+      commandLabel(row.command, "en").toLowerCase().includes(normalizedQuery) ||
       row.key.toLowerCase().includes(normalizedQuery) ||
       row.when.toLowerCase().includes(normalizedQuery) ||
       row.source.toLowerCase().includes(normalizedQuery)
@@ -367,7 +395,20 @@ export function buildKeybindingCommandOptions(
   return [...commands].toSorted((left, right) => compareCommands(left, right, commandLabel));
 }
 
-export function commandLabel(command: KeybindingCommand): string {
+export function commandLabel(command: KeybindingCommand, locale: UiLocale = getUiLocale()): string {
+  const raw = String(command);
+  if (locale === "zh-CN") {
+    const zh = translateKeybindingCommandZh(raw);
+    if (zh) return zh;
+    if (raw.startsWith("script.") && raw.endsWith(".run")) {
+      return translateMessage(
+        keybindingsMetaMessages,
+        "cmd.runScript",
+        { name: titleCaseCommandSegment(raw.slice("script.".length, -".run".length)) },
+        locale,
+      );
+    }
+  }
   if (command === "workspace.focusNext") return "Focus Next Workspace Area";
   if (command === "workspace.focusPrevious") return "Focus Previous Workspace Area";
   if (command === "composer.sendAlternate") return "Composer: Opposite Queue or Steer Action";
@@ -378,14 +419,32 @@ export function commandLabel(command: KeybindingCommand): string {
   if (command === "thread.editQueuedMessage") return "Queue: Edit Last Queued Message";
   if (command === "thread.copyReference") return "Pull Request: Copy Link or Thread";
   const usageMetric = METRIC_OPTIONS.find((option) => option.command === command);
-  if (usageMetric) return `Usage: ${usageMetric.label}`;
+  if (usageMetric) {
+    return translateMessage(
+      keybindingsMetaMessages,
+      "cmd.usageMetric",
+      { label: usageMetric.label },
+      locale,
+    );
+  }
   const usagePeriod = WINDOW_OPTIONS.find((option) => option.command === command);
-  if (usagePeriod) return `Usage: Period: ${usagePeriod.label}`;
+  if (usagePeriod) {
+    return translateMessage(
+      keybindingsMetaMessages,
+      "cmd.usagePeriod",
+      { label: usagePeriod.label },
+      locale,
+    );
+  }
   if (command === "view.reopenClosed") return "Reopen Closed Tab";
   if (command === "preview.focusUrl") return "Preview: Focus URL";
-  const raw = String(command);
   if (raw.startsWith("script.") && raw.endsWith(".run")) {
-    return `Run Script: ${titleCaseCommandSegment(raw.slice("script.".length, -".run".length))}`;
+    return translateMessage(
+      keybindingsMetaMessages,
+      "cmd.runScript",
+      { name: titleCaseCommandSegment(raw.slice("script.".length, -".run".length)) },
+      locale,
+    );
   }
   return raw.split(".").map(titleCaseCommandSegment).join(": ");
 }

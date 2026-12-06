@@ -23,8 +23,27 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "./ui/tooltip";
 import { useAtomValue } from "@effect/atom-react";
 import { shortcutLabelForCommand } from "../keybindings";
 import { primaryServerKeybindingsAtom } from "../state/server";
+import { translateMessage, type UiLocale, useDomainI18n } from "../i18n";
+import { chatMessages } from "../i18n/domains/chat";
 
 const PREVIOUS_WORKTREE_SELECT_VALUE = "previous-worktree";
+
+function localizeWorkspaceLabel(label: string, locale: UiLocale): string {
+  switch (label) {
+    case "New worktree":
+      return translateMessage(chatMessages, "branch.newWorktree", undefined, locale);
+    case "Current checkout":
+      return translateMessage(chatMessages, "branch.currentCheckout", undefined, locale);
+    case "Current worktree":
+      return translateMessage(chatMessages, "branch.currentWorktree", undefined, locale);
+    case "Worktree":
+      return translateMessage(chatMessages, "branch.worktree", undefined, locale);
+    case "Local checkout":
+      return translateMessage(chatMessages, "branch.localCheckout", undefined, locale);
+    default:
+      return label;
+  }
+}
 
 interface BranchToolbarEnvModeSelectorProps {
   forceNewWorktree?: boolean;
@@ -47,18 +66,28 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
   previousWorktreeBranch = null,
   onUsePreviousWorktree,
 }: BranchToolbarEnvModeSelectorProps) {
+  const { t, locale } = useDomainI18n(chatMessages);
   const composerFloatingLayerProps = useComposerMenuProps();
   const shortcutLabel = shortcutLabelForCommand(
     useAtomValue(primaryServerKeybindingsAtom),
     "composer.workspace",
   );
   const showPreviousWorktree = Boolean(previousWorktreeLabel && onUsePreviousWorktree);
+  const currentWorkspaceLabel = localizeWorkspaceLabel(
+    resolveCurrentWorkspaceLabel(activeWorktreePath),
+    locale,
+  );
+  const newWorktreeLabel = localizeWorkspaceLabel(resolveEnvModeLabel("worktree"), locale);
+  const lockedWorkspaceLabel = localizeWorkspaceLabel(
+    resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode),
+    locale,
+  );
   const envModeItems = [
     {
       value: "local",
-      label: resolveCurrentWorkspaceLabel(activeWorktreePath),
+      label: currentWorkspaceLabel,
     },
-    { value: "worktree", label: resolveEnvModeLabel("worktree") },
+    { value: "worktree", label: newWorktreeLabel },
     ...(showPreviousWorktree && previousWorktreeLabel
       ? [{ value: PREVIOUS_WORKTREE_SELECT_VALUE, label: previousWorktreeLabel }]
       : []),
@@ -84,9 +113,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           <FolderIcon className="size-3" />
         )}
         <ComposerContextLabel>
-          {forceNewWorktree
-            ? resolveEnvModeLabel("worktree")
-            : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode)}
+          {forceNewWorktree ? newWorktreeLabel : lockedWorkspaceLabel}
         </ComposerContextLabel>
       </span>
     );
@@ -95,9 +122,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
       <Tooltip>
         <TooltipTrigger render={lockedRow} />
         <TooltipPopup>
-          {forceNewWorktree
-            ? "Each model starts in its own worktree."
-            : resolveLockedWorkspaceLabel(activeWorktreePath, effectiveEnvMode)}
+          {forceNewWorktree ? t("branch.eachModelOwnWorktree") : lockedWorkspaceLabel}
         </TooltipPopup>
       </Tooltip>
     );
@@ -122,7 +147,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
             <ComposerSelectControl
               size="xs"
               className="min-w-0 shrink"
-              aria-label="Workspace"
+              aria-label={t("branch.workspace")}
               data-composer-shortcut="composer.workspace"
               data-composer-context-control
               onMouseDownCapture={stopContextMenuMouseDown}
@@ -141,9 +166,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
           </ComposerContextLabel>
         </TooltipTrigger>
         <TooltipPopup>
-          {effectiveEnvMode === "worktree"
-            ? resolveEnvModeLabel("worktree")
-            : resolveCurrentWorkspaceLabel(activeWorktreePath)}
+          {effectiveEnvMode === "worktree" ? newWorktreeLabel : currentWorkspaceLabel}
           {shortcutLabel ? ` · ${shortcutLabel}` : null}
         </TooltipPopup>
       </Tooltip>
@@ -153,7 +176,7 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
         className={showPreviousWorktree ? "w-[min(21rem,calc(100vw-2rem))]" : undefined}
       >
         <SelectGroup>
-          <SelectGroupLabel>Workspace</SelectGroupLabel>
+          <SelectGroupLabel>{t("branch.workspace")}</SelectGroupLabel>
           <SelectItem value="local">
             <span className="inline-flex items-center gap-1.5">
               {activeWorktreePath ? (
@@ -161,13 +184,13 @@ export const BranchToolbarEnvModeSelector = memo(function BranchToolbarEnvModeSe
               ) : (
                 <FolderIcon className="size-3" />
               )}
-              {resolveCurrentWorkspaceLabel(activeWorktreePath)}
+              {currentWorkspaceLabel}
             </span>
           </SelectItem>
           <SelectItem value="worktree">
             <span className="inline-flex items-center gap-1.5">
               <FolderGit2Icon className="size-3" />
-              {resolveEnvModeLabel("worktree")}
+              {newWorktreeLabel}
             </span>
           </SelectItem>
           {showPreviousWorktree && previousWorktreeLabel ? (

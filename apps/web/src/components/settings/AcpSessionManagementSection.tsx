@@ -19,6 +19,8 @@ import {
 } from "@lancer/client-runtime/state/runtime";
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { translateMessage, useDomainI18n } from "~/i18n";
+import { p2Settings6Messages } from "~/i18n/domains/p2_settings_6";
 import { ensureLocalApi } from "../../localApi";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -40,7 +42,10 @@ function reportFailure(title: string, result: AtomCommandResult<unknown, unknown
   toastManager.add({
     type: "error",
     title,
-    description: error instanceof Error ? error.message : "The ACP operation failed.",
+    description:
+      error instanceof Error
+        ? error.message
+        : translateMessage(p2Settings6Messages, "acp.operationFailed"),
   });
 }
 
@@ -56,7 +61,10 @@ function parseProviderHeaders(
   } catch (error) {
     return {
       ok: false,
-      error: error instanceof Error ? error.message : "Headers must be valid JSON.",
+      error:
+        error instanceof Error
+          ? error.message
+          : translateMessage(p2Settings6Messages, "acp.headersValidJson"),
     };
   }
   if (
@@ -65,7 +73,10 @@ function parseProviderHeaders(
     Array.isArray(parsed) ||
     !Object.values(parsed).every((value) => typeof value === "string")
   ) {
-    return { ok: false, error: "Headers must be a JSON object with string values." };
+    return {
+      ok: false,
+      error: translateMessage(p2Settings6Messages, "acp.headersStringObject"),
+    };
   }
   return { ok: true, headers: parsed as Record<string, string> };
 }
@@ -102,6 +113,7 @@ function InstanceSessionManagement(
     readonly onProjectChange: (projectId: ProjectId) => void;
   },
 ) {
+  const { t } = useDomainI18n(p2Settings6Messages);
   const canOperate = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
   const canRead = useEnvironmentScope(props.environmentId, AuthOrchestrationReadScope);
   const { projectId } = props;
@@ -195,7 +207,7 @@ function InstanceSessionManagement(
       setNextCursor(result.value.nextCursor);
       return;
     }
-    reportFailure("Could not list ACP sessions", result);
+    reportFailure(t("acp.listSessionsError"), result);
   };
 
   const importNativeSession = async (session: AcpRegistrySession) => {
@@ -229,11 +241,11 @@ function InstanceSessionManagement(
       );
       toastManager.add({
         type: "success",
-        title: result.value.imported ? "ACP session imported" : "ACP session already imported",
+        title: result.value.imported ? t("acp.sessionImported") : t("acp.sessionAlreadyImported"),
       });
       return;
     }
-    reportFailure("Could not import ACP session", result);
+    reportFailure(t("acp.importSessionError"), result);
   };
 
   const deleteNativeSession = async (session: AcpRegistrySession) => {
@@ -241,7 +253,7 @@ function InstanceSessionManagement(
     if (projectId === null || deletingSessionId !== null || session.importedThreadId !== null)
       return;
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      `Permanently delete native ACP session "${session.title ?? session.sessionId}"?`,
+      t("acp.confirmDeleteSession", { name: session.title ?? session.sessionId }),
       { variant: "destructive" },
     );
     if (
@@ -261,10 +273,10 @@ function InstanceSessionManagement(
       setSessions((current) =>
         current.filter((candidate) => candidate.sessionId !== session.sessionId),
       );
-      toastManager.add({ type: "success", title: "ACP session deleted" });
+      toastManager.add({ type: "success", title: t("acp.sessionDeleted") });
       return;
     }
-    reportFailure("Could not delete ACP session", result);
+    reportFailure(t("acp.deleteSessionError"), result);
   };
 
   const loadProviders = async (resetProviderId?: string) => {
@@ -295,7 +307,7 @@ function InstanceSessionManagement(
       );
       return;
     }
-    reportFailure("Could not list ACP providers", result);
+    reportFailure(t("acp.listProvidersError"), result);
   };
 
   const saveProvider = async (provider: AcpRegistryConfigurableProvider) => {
@@ -313,7 +325,7 @@ function InstanceSessionManagement(
     if (!parsedHeaders.ok) {
       toastManager.add({
         type: "error",
-        title: "Invalid provider headers",
+        title: t("acp.invalidProviderHeaders"),
         description: parsedHeaders.error,
       });
       return;
@@ -334,11 +346,11 @@ function InstanceSessionManagement(
     if (generation !== projectGeneration.current) return;
     setSavingProviderId(null);
     if (result._tag === "Success") {
-      toastManager.add({ type: "success", title: "ACP provider configured" });
+      toastManager.add({ type: "success", title: t("acp.providerConfigured") });
       await loadProviders(provider.providerId);
       return;
     }
-    reportFailure("Could not configure ACP provider", result);
+    reportFailure(t("acp.configureProviderError"), result);
   };
 
   const disableConfiguredProvider = async (provider: AcpRegistryConfigurableProvider) => {
@@ -346,7 +358,7 @@ function InstanceSessionManagement(
     if (projectId === null || savingProviderId !== null || loadingProviders || provider.required)
       return;
     const confirmed = await ensureLocalApi().dialogs.confirm(
-      `Disable ACP provider "${provider.providerId}"?`,
+      t("acp.confirmDisableProvider", { providerId: provider.providerId }),
       { variant: "destructive" },
     );
     if (
@@ -363,11 +375,11 @@ function InstanceSessionManagement(
     if (generation !== projectGeneration.current) return;
     setSavingProviderId(null);
     if (result._tag === "Success") {
-      toastManager.add({ type: "success", title: "ACP provider disabled" });
+      toastManager.add({ type: "success", title: t("acp.providerDisabled") });
       await loadProviders(provider.providerId);
       return;
     }
-    reportFailure("Could not disable ACP provider", result);
+    reportFailure(t("acp.disableProviderError"), result);
   };
 
   const logoutProvider = async () => {
@@ -381,21 +393,19 @@ function InstanceSessionManagement(
     if (result._tag === "Success") {
       setSessions([]);
       setNextCursor(null);
-      toastManager.add({ type: "success", title: "Logged out of ACP agent" });
+      toastManager.add({ type: "success", title: t("acp.loggedOut") });
       return;
     }
-    reportFailure("Could not log out of ACP agent", result);
+    reportFailure(t("acp.logoutError"), result);
   };
 
   return (
     <div className="grid gap-3">
       <SettingsRow
-        title="Native sessions"
-        description="Resume agent-owned conversations as Lancer threads."
+        title={t("acp.nativeSessionsTitle")}
+        description={t("acp.nativeSessionsDescription")}
         status={
-          canList && props.projects.length === 0
-            ? "Add a project before importing sessions."
-            : undefined
+          canList && props.projects.length === 0 ? t("acp.addProjectBeforeImport") : undefined
         }
         control={
           <div className="flex flex-wrap items-center gap-2">
@@ -407,7 +417,7 @@ function InstanceSessionManagement(
                 disabled={props.readOnly || loggingOut}
                 onClick={() => void logoutProvider()}
               >
-                {loggingOut ? "Logging out" : "Log out"}
+                {loggingOut ? t("acp.loggingOut") : t("acp.logOut")}
               </Button>
             ) : null}
             {canList && props.projects.length > 0 ? (
@@ -420,7 +430,11 @@ function InstanceSessionManagement(
                     props.onProjectChange(value as ProjectId);
                   }}
                 >
-                  <SelectTrigger aria-label="Project for ACP sessions" className="w-40" size="sm">
+                  <SelectTrigger
+                    aria-label={t("acp.projectForSessionsAria")}
+                    className="w-40"
+                    size="sm"
+                  >
                     <SelectValue>
                       {props.projects.find((project) => project.id === projectId)?.title}
                     </SelectValue>
@@ -440,7 +454,11 @@ function InstanceSessionManagement(
                   disabled={!canRead || loading || projectId === null}
                   onClick={() => void loadSessions()}
                 >
-                  {loading ? "Loading" : sessions.length === 0 ? "List sessions" : "Refresh"}
+                  {loading
+                    ? t("acp.loading")
+                    : sessions.length === 0
+                      ? t("acp.listSessions")
+                      : t("acp.refresh")}
                 </Button>
               </>
             ) : null}
@@ -478,10 +496,10 @@ function InstanceSessionManagement(
                         onClick={() => void importNativeSession(session)}
                       >
                         {session.importedThreadId !== null
-                          ? "Imported"
+                          ? t("acp.imported")
                           : importingSessionId === session.sessionId
-                            ? "Importing"
-                            : "Import"}
+                            ? t("acp.importing")
+                            : t("acp.import")}
                       </Button>
                       {canDelete ? (
                         <Button
@@ -495,7 +513,9 @@ function InstanceSessionManagement(
                           }
                           onClick={() => void deleteNativeSession(session)}
                         >
-                          {deletingSessionId === session.sessionId ? "Deleting" : "Delete"}
+                          {deletingSessionId === session.sessionId
+                            ? t("acp.deleting")
+                            : t("common.delete")}
                         </Button>
                       ) : null}
                     </div>
@@ -513,7 +533,7 @@ function InstanceSessionManagement(
                 disabled={!canRead || loading}
                 onClick={() => void loadSessions(nextCursor)}
               >
-                {loading ? "Loading" : "Load more"}
+                {loading ? t("acp.loading") : t("acp.loadMore")}
               </Button>
             ) : null}
           </>
@@ -524,10 +544,8 @@ function InstanceSessionManagement(
         <div className="grid gap-3 border-t border-border/60 px-3 py-3 sm:px-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-xs font-medium text-foreground">Agent providers</p>
-              <p className="text-xs text-muted-foreground">
-                Configure non-secret routing. Headers are write-only.
-              </p>
+              <p className="text-xs font-medium text-foreground">{t("acp.agentProvidersTitle")}</p>
+              <p className="text-xs text-muted-foreground">{t("acp.agentProvidersDescription")}</p>
             </div>
             <Button
               type="button"
@@ -538,7 +556,11 @@ function InstanceSessionManagement(
               }
               onClick={() => void loadProviders()}
             >
-              {loadingProviders ? "Loading" : providers.length === 0 ? "List providers" : "Refresh"}
+              {loadingProviders
+                ? t("acp.loading")
+                : providers.length === 0
+                  ? t("acp.listProviders")
+                  : t("acp.refresh")}
             </Button>
           </div>
 
@@ -551,7 +573,11 @@ function InstanceSessionManagement(
                 props.onProjectChange(value as ProjectId);
               }}
             >
-              <SelectTrigger aria-label="Project for ACP providers" className="min-w-48" size="xs">
+              <SelectTrigger
+                aria-label={t("acp.projectForProvidersAria")}
+                className="min-w-48"
+                size="xs"
+              >
                 <SelectValue>
                   {props.projects.find((project) => project.id === projectId)?.title}
                 </SelectValue>
@@ -587,8 +613,8 @@ function InstanceSessionManagement(
                           {provider.providerId}
                         </p>
                         <p className="text-3xs text-muted-foreground">
-                          {provider.current === null ? "Disabled" : "Configured"}
-                          {provider.required ? " · Required" : ""}
+                          {provider.current === null ? t("common.disabled") : t("acp.configured")}
+                          {provider.required ? t("acp.requiredSuffix") : ""}
                         </p>
                       </div>
                       <div className="flex items-center gap-1">
@@ -605,7 +631,9 @@ function InstanceSessionManagement(
                           }
                           onClick={() => void saveProvider(provider)}
                         >
-                          {savingProviderId === provider.providerId ? "Saving" : "Save"}
+                          {savingProviderId === provider.providerId
+                            ? t("acp.saving")
+                            : t("common.save")}
                         </Button>
                         {!provider.required && provider.current !== null ? (
                           <Button
@@ -617,7 +645,7 @@ function InstanceSessionManagement(
                             }
                             onClick={() => void disableConfiguredProvider(provider)}
                           >
-                            Disable
+                            {t("acp.disable")}
                           </Button>
                         ) : null}
                       </div>
@@ -630,7 +658,12 @@ function InstanceSessionManagement(
                           if (value !== null) updateDraft({ apiType: value });
                         }}
                       >
-                        <SelectTrigger aria-label={`${provider.providerId} protocol`} size="sm">
+                        <SelectTrigger
+                          aria-label={t("acp.providerProtocolAria", {
+                            providerId: provider.providerId,
+                          })}
+                          size="sm"
+                        >
                           <SelectValue>{draft.apiType}</SelectValue>
                         </SelectTrigger>
                         <SelectPopup>
@@ -644,7 +677,9 @@ function InstanceSessionManagement(
                       <Input
                         size="sm"
                         type="url"
-                        aria-label={`${provider.providerId} base URL`}
+                        aria-label={t("acp.providerBaseUrlAria", {
+                          providerId: provider.providerId,
+                        })}
                         placeholder="https://api.example.com"
                         value={draft.baseUrl}
                         disabled={props.readOnly || savingProviderId !== null}
@@ -654,8 +689,10 @@ function InstanceSessionManagement(
                     <Input
                       size="sm"
                       type="password"
-                      aria-label={`${provider.providerId} write-only headers JSON`}
-                      placeholder='Write-only headers JSON, e.g. {"Authorization":"Bearer …"}'
+                      aria-label={t("acp.providerHeadersAria", {
+                        providerId: provider.providerId,
+                      })}
+                      placeholder={t("acp.providerHeadersPlaceholder")}
                       value={draft.headers}
                       disabled={props.readOnly || savingProviderId !== null}
                       onValueChange={(value) => updateDraft({ headers: value })}

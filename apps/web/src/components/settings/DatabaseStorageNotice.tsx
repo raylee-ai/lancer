@@ -13,6 +13,8 @@ import { type ReactNode, useState } from "react";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { useDomainI18n } from "../../i18n";
+import { p2Settings5Messages } from "../../i18n/domains/p2_settings_5";
 import { environmentAtomList, environmentIdsKey } from "../../state/environmentAtomList";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -43,6 +45,7 @@ export function DatabaseStorageNotice({
 }: {
   environments: ReadonlyArray<{ readonly environmentId: EnvironmentId; readonly label: string }>;
 }) {
+  const { t } = useDomainI18n(p2Settings5Messages);
   const environmentIds = environments.map((environment) => environment.environmentId);
   const recommendations = useAtomValue(
     serverEnvironment.databaseCompactionRecommendations(JSON.stringify(environmentIds)),
@@ -68,14 +71,14 @@ export function DatabaseStorageNotice({
     }));
   if (visible.length === 0) return null;
   return (
-    <SettingsSection id="storage-database" title="Database">
+    <SettingsSection id="storage-database" title={t("databaseStorage.sectionTitle")}>
       <SettingsRow
-        title="Reclaim freed database space"
-        description={`These databases still hold space freed by history cleanup.${
+        title={t("databaseStorage.reclaimRowTitle")}
+        description={
           visible.every((recommendation) => recommendation.reclaimable)
-            ? ""
-            : " Run the command on each machine to reclaim it. It restarts the background service. Quit the desktop app first if it hosts the environment."
-        }`}
+            ? t("databaseStorage.reclaimRowDescAuto")
+            : t("databaseStorage.reclaimRowDescManual")
+        }
       />
       {visible.map(({ environmentId, status, label, reclaimable }) => {
         const dismiss = (
@@ -84,7 +87,7 @@ export function DatabaseStorageNotice({
             size="xs"
             onClick={() => setDismissed((current) => [...current, environmentId])}
           >
-            Dismiss
+            {t("databaseStorage.dismiss")}
           </Button>
         );
         return reclaimable ? (
@@ -98,7 +101,10 @@ export function DatabaseStorageNotice({
         ) : (
           <SettingsRow
             key={environmentId}
-            title={`${formatGiB(status.reclaimableBytes)} on ${label}`}
+            title={t("databaseStorage.amountOnEnvironment", {
+              amount: formatGiB(status.reclaimableBytes),
+              label,
+            })}
             description={<code className="select-text break-all">{status.compactCommand}</code>}
             control={
               <div className="flex flex-wrap items-center gap-1.5">
@@ -107,7 +113,7 @@ export function DatabaseStorageNotice({
                   size="xs"
                   onClick={() => copyToClipboard(status.compactCommand, undefined)}
                 >
-                  Copy command
+                  {t("databaseStorage.copyCommand")}
                 </Button>
                 {dismiss}
               </div>
@@ -130,6 +136,7 @@ function ReclaimRow({
   readonly status: DatabaseStorageStatus;
   readonly dismiss: ReactNode;
 }) {
+  const { t } = useDomainI18n(p2Settings5Messages);
   const reclaim = useAtomCommand(serverEnvironment.reclaimDatabaseSpace);
   const [confirming, setConfirming] = useState(false);
   const [requested, setRequested] = useState(false);
@@ -144,8 +151,8 @@ function ReclaimRow({
     if (result._tag === "Success") {
       toastManager.add({
         type: "success",
-        title: `Reclaiming ${amount} on ${label}`,
-        description: `Lancer there restarts and is back in about ${minutes} min.`,
+        title: t("databaseStorage.reclaimingToastTitle", { amount, label }),
+        description: t("databaseStorage.reclaimingToastDesc", { minutes }),
       });
       return;
     }
@@ -154,17 +161,17 @@ function ReclaimRow({
     const error = squashAtomCommandFailure(result);
     toastManager.add({
       type: "error",
-      title: `Could not reclaim space on ${label}`,
-      description: error instanceof Error ? error.message : "An error occurred.",
+      title: t("databaseStorage.reclaimFailedToastTitle", { label }),
+      description: error instanceof Error ? error.message : t("databaseStorage.errorFallback"),
     });
   };
   return (
     <SettingsRow
-      title={`${amount} on ${label}`}
+      title={t("databaseStorage.amountOnEnvironment", { amount, label })}
       description={
         status.reclaimFailure === undefined
-          ? `Restarts Lancer there. It is offline for about ${minutes} min.`
-          : `The last attempt failed: ${status.reclaimFailure}`
+          ? t("databaseStorage.reclaimRowItemDesc", { minutes })
+          : t("databaseStorage.lastAttemptFailed", { reason: status.reclaimFailure })
       }
       control={
         <div className="flex flex-wrap items-center gap-1.5">
@@ -174,23 +181,24 @@ function ReclaimRow({
             disabled={restarting}
             onClick={() => setConfirming(true)}
           >
-            {restarting ? "Restarting…" : "Reclaim"}
+            {restarting ? t("databaseStorage.restarting") : t("databaseStorage.reclaim")}
           </Button>
           {dismiss}
           <AlertDialog open={confirming} onOpenChange={setConfirming}>
             <AlertDialogPopup>
               <AlertDialogHeader>
                 <AlertDialogTitle>
-                  Reclaim {amount} on {label}?
+                  {t("databaseStorage.confirmTitle", { amount, label })}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  Lancer on {label} stops, rebuilds its database, and starts again. It is offline
-                  for about {minutes} min. Running agents stop when it restarts.
+                  {t("databaseStorage.confirmDesc", { label, minutes })}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>
-                <Button onClick={() => void start()}>Restart and reclaim</Button>
+                <AlertDialogClose render={<Button variant="outline" />}>
+                  {t("databaseStorage.cancel")}
+                </AlertDialogClose>
+                <Button onClick={() => void start()}>{t("databaseStorage.confirmAction")}</Button>
               </AlertDialogFooter>
             </AlertDialogPopup>
           </AlertDialog>

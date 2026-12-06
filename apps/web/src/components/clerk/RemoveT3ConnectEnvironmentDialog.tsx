@@ -2,6 +2,8 @@ import { Discovery } from "@lancer/client-runtime/relay";
 import type { EnvironmentId } from "@lancer/contracts";
 import { useState } from "react";
 
+import { useDomainI18n } from "~/i18n";
+import { p2CloudGuestMessages } from "~/i18n/domains/p2_cloud_guest";
 import { useRelayEnvironmentDiscovery } from "../../state/environments";
 import {
   AlertDialog,
@@ -26,6 +28,7 @@ export function RemoveT3ConnectEnvironmentDialog({
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }) {
+  const { t } = useDomainI18n(p2CloudGuestMessages);
   const accountPage = useT3ConnectAccountPage();
   const discovery = useRelayEnvironmentDiscovery();
   const registration = environmentId
@@ -39,6 +42,7 @@ export function RemoveT3ConnectEnvironmentDialog({
     setShown({ label: environmentLabel, registration });
   }
   const openAccountPage = accountPage.open;
+  const settingsLabel = t("removeEnv.t3ConnectSettings");
   const accountPageLink = openAccountPage ? (
     <InlineButton
       onClick={() => {
@@ -46,10 +50,10 @@ export function RemoveT3ConnectEnvironmentDialog({
         openAccountPage();
       }}
     >
-      T3 Connect settings
+      {settingsLabel}
     </InlineButton>
   ) : (
-    "T3 Connect settings"
+    settingsLabel
   );
 
   return (
@@ -62,30 +66,34 @@ export function RemoveT3ConnectEnvironmentDialog({
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Remove {shown.label} from this device?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This forgets its pairing, credentials, and cached threads here.
-            </AlertDialogDescription>
+            <AlertDialogTitle>
+              {t("removeEnv.title", { label: shown.label ?? "" })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t("removeEnv.description")}</AlertDialogDescription>
             <AlertDialogDescription>
               {shown.registration === "registered" ? (
                 <>
-                  It stays on your T3 Connect account and keeps its host space. Deregister it in{" "}
-                  {accountPageLink} to free it.
+                  {t("removeEnv.registeredPrefix")}
+                  {accountPageLink}
+                  {t("removeEnv.registeredSuffix")}
                 </>
               ) : shown.registration === "unregistered" ? (
-                "It's no longer on your T3 Connect account."
+                t("removeEnv.unregistered")
               ) : (
                 <>
-                  This doesn't change your T3 Connect account. To deregister it there, use{" "}
-                  {accountPageLink}.
+                  {t("removeEnv.unknownPrefix")}
+                  {accountPageLink}
+                  {t("removeEnv.unknownSuffix")}
                 </>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              {t("common.cancel")}
+            </AlertDialogClose>
             <Button variant="destructive" onClick={onConfirm}>
-              Remove from this device
+              {t("removeEnv.confirm")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

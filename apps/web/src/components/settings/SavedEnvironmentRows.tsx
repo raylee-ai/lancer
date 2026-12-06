@@ -24,6 +24,8 @@ import {
 import * as Option from "effect/Option";
 
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { translateMessage, useDomainI18n } from "../../i18n";
+import { p2Settings1Messages } from "../../i18n/domains/p2_settings_1";
 import { cn } from "../../lib/utils";
 import { SettingsRow } from "./settingsLayout";
 import { searchableSetting } from "./settingsSearch";
@@ -81,29 +83,52 @@ function savedBackendStatus(environment: EnvironmentPresentation): {
   readonly tone: "muted" | "error";
 } {
   if (!environment.entry.enabled && environment.connection.phase !== "unsupported")
-    return { text: "Off", tone: "muted" };
+    return { text: translateMessage(p2Settings1Messages, "savedEnv.statusOff"), tone: "muted" };
   const { connection } = environment;
   switch (connection.phase) {
     case "connected":
-      return { text: "Connected", tone: "muted" };
+      return {
+        text: translateMessage(p2Settings1Messages, "savedEnv.statusConnected"),
+        tone: "muted",
+      };
     case "connecting":
-      return { text: "Connecting", tone: "muted" };
+      return {
+        text: translateMessage(p2Settings1Messages, "savedEnv.statusConnecting"),
+        tone: "muted",
+      };
     case "reconnecting":
       return {
-        text: connection.error ? `Reconnecting: ${connection.error}` : "Reconnecting",
+        text: connection.error
+          ? translateMessage(p2Settings1Messages, "savedEnv.statusReconnectingError", {
+              error: connection.error,
+            })
+          : translateMessage(p2Settings1Messages, "savedEnv.statusReconnecting"),
         tone: "error",
       };
     case "unsupported":
-      return { text: "Client not supported", tone: "muted" };
+      return {
+        text: translateMessage(p2Settings1Messages, "savedEnv.statusClientUnsupported"),
+        tone: "muted",
+      };
     case "error":
       return {
-        text: connection.error ? `Connection failed: ${connection.error}` : "Connection failed",
+        text: connection.error
+          ? translateMessage(p2Settings1Messages, "savedEnv.statusFailedError", {
+              error: connection.error,
+            })
+          : translateMessage(p2Settings1Messages, "savedEnv.statusFailed"),
         tone: "error",
       };
     case "offline":
-      return { text: "Offline", tone: "muted" };
+      return {
+        text: translateMessage(p2Settings1Messages, "savedEnv.statusOffline"),
+        tone: "muted",
+      };
     case "available":
-      return { text: "Not connected", tone: "muted" };
+      return {
+        text: translateMessage(p2Settings1Messages, "savedEnv.statusNotConnected"),
+        tone: "muted",
+      };
   }
 }
 
@@ -114,6 +139,7 @@ export function SavedBackendListRow({
   onRemove,
   onAddRoute,
 }: SavedBackendListRowProps) {
+  const { t } = useDomainI18n(p2Settings1Messages);
   const [routesOpen, setRoutesOpen] = useState(false);
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const [diagnosisOpen, setDiagnosisOpen] = useState(false);
@@ -129,7 +155,7 @@ export function SavedBackendListRow({
     onCopy: ({ traceId }) => {
       toastManager.add({
         type: "success",
-        title: "Trace ID copied",
+        title: t("savedEnv.traceIdCopied"),
         description: traceId,
       });
     },
@@ -137,7 +163,7 @@ export function SavedBackendListRow({
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Could not copy trace ID",
+          title: t("savedEnv.traceIdCopyFailed"),
           description: error.message,
         }),
       );
@@ -151,15 +177,15 @@ export function SavedBackendListRow({
     onCopy: ({ url }) => {
       toastManager.add({
         type: "success",
-        title: "MCP URL copied",
-        description: `Add it to an agent, e.g. claude mcp add --transport http t3 ${url}`,
+        title: t("savedEnv.mcpUrlCopied"),
+        description: t("savedEnv.mcpUrlCopiedDesc", { url }),
       });
     },
     onError: (error) => {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Could not copy MCP URL",
+          title: t("savedEnv.mcpUrlCopyFailed"),
           description: error.message,
         }),
       );
@@ -212,7 +238,7 @@ export function SavedBackendListRow({
   const subtitleText = [
     environmentTransportLabel(environment, connectedTarget),
     // The headline below names the failure in full.
-    diagnosis ? null : resumingServerUpdate ? "Restarting" : status.text,
+    diagnosis ? null : resumingServerUpdate ? t("savedEnv.statusRestarting") : status.text,
     enabled && versionMismatch ? serverVersion : null,
   ]
     .filter((value): value is string => value !== null)
@@ -229,10 +255,13 @@ export function SavedBackendListRow({
       ? (environment.connection.error ?? connectionStatusText(environment.connection))
       : enabled
         ? connectionStatusText(environment.connection)
-        : "Switched off"
+        : t("savedEnv.switchedOff")
   }${
     versionMismatch
-      ? `\nUpdate available: ${versionMismatch.serverVersion} → ${versionMismatch.clientVersion}`
+      ? t("savedEnv.updateAvailableTooltip", {
+          from: versionMismatch.serverVersion,
+          to: versionMismatch.clientVersion,
+        })
       : ""
   }`;
 
@@ -276,7 +305,9 @@ export function SavedBackendListRow({
             onClick={() => setRoutesOpen((open) => !open)}
             className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            {routeCount === 1 ? "Routes" : `${routeCount} routes`}
+            {routeCount === 1
+              ? t("savedEnv.routes")
+              : t("savedEnv.routesCount", { count: routeCount })}
             <ChevronRightIcon
               aria-hidden
               className={cn(
@@ -295,7 +326,7 @@ export function SavedBackendListRow({
             onClick={() => setPermissionsOpen((open) => !open)}
             className="inline-flex shrink-0 items-center gap-0.5 rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            Permissions
+            {t("savedEnv.permissions")}
             <ChevronRightIcon
               aria-hidden
               className={cn(
@@ -360,21 +391,25 @@ export function SavedBackendListRow({
       serverUpdateState.status !== "running" ? (
         <OutdatedServerUpdateAction
           environmentId={environmentId}
-          serverLabel={`${environment.label} server`}
+          serverLabel={t("savedEnv.serverLabel", { label: environment.label })}
           fromVersion={lastDescriptor?.serverVersion}
           targetVersion={APP_VERSION}
-          label={serverUpdateState.status === "failed" ? "Retry update" : "Update"}
+          label={
+            serverUpdateState.status === "failed" ? t("savedEnv.retryUpdate") : t("savedEnv.update")
+          }
         />
       ) : null}
       {showUpdateAction ? (
         <ServerUpdateAction
           environmentId={environmentId}
-          serverLabel={`${environment.label} server`}
+          serverLabel={t("savedEnv.serverLabel", { label: environment.label })}
           selfUpdate={resolveServerSelfUpdateCapability(environment.serverConfig)}
           installation={environment.serverConfig?.environment.capabilities.serverInstallation}
           desktopAppUpdate={supportsDesktopAppUpdate(environment.serverConfig)}
           targetVersion={versionMismatch.clientVersion}
-          label={serverUpdateState.status === "failed" ? "Retry update" : "Update"}
+          label={
+            serverUpdateState.status === "failed" ? t("savedEnv.retryUpdate") : t("savedEnv.update")
+          }
           appearance="icon"
         />
       ) : null}
@@ -385,13 +420,21 @@ export function SavedBackendListRow({
               size="sm"
               checked={enabled}
               disabled={isRemoving || blocked}
-              aria-label={`${enabled ? "Switch off" : "Switch on"} ${environment.label}`}
+              aria-label={
+                enabled
+                  ? t("savedEnv.switchOffEnvAria", { label: environment.label })
+                  : t("savedEnv.switchOnEnvAria", { label: environment.label })
+              }
               onCheckedChange={(checked) => onSetEnabled(environmentId, checked)}
             />
           }
         />
         <TooltipPopup side="top">
-          {blocked ? "Client not supported" : enabled ? "Switch off" : "Switch on"}
+          {blocked
+            ? t("savedEnv.statusClientUnsupported")
+            : enabled
+              ? t("savedEnv.switchOff")
+              : t("savedEnv.switchOn")}
         </TooltipPopup>
       </Tooltip>
       <Menu>
@@ -402,7 +445,7 @@ export function SavedBackendListRow({
               variant="ghost-muted"
               size="icon-xs"
               disabled={isRemoving}
-              aria-label={`More actions for ${environment.label}`}
+              aria-label={t("savedEnv.moreActionsAria", { label: environment.label })}
             />
           }
         >
@@ -415,17 +458,21 @@ export function SavedBackendListRow({
           />
           <MenuItem onClick={() => setRoutesOpen((open) => !open)}>
             <RouteIcon />
-            {routesOpen ? "Hide routes" : "Routes"}
+            {routesOpen ? t("savedEnv.hideRoutes") : t("savedEnv.routes")}
           </MenuItem>
           {mcpUrl ? (
-            <MenuItem onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>Copy MCP URL</MenuItem>
+            <MenuItem onClick={() => copyMcpUrl(mcpUrl, { url: mcpUrl })}>
+              {t("savedEnv.copyMcpUrl")}
+            </MenuItem>
           ) : null}
           {errorTraceId ? (
-            <MenuItem onClick={() => copyTraceId(errorTraceId)}>Copy trace ID</MenuItem>
+            <MenuItem onClick={() => copyTraceId(errorTraceId)}>
+              {t("savedEnv.copyTraceId")}
+            </MenuItem>
           ) : null}
           <MenuSeparator />
           <MenuItem variant="destructive" onClick={() => onRemove(environment)}>
-            {isRemoving ? "Removing…" : "Remove from this device…"}
+            {isRemoving ? t("savedEnv.removing") : t("savedEnv.removeFromDevice")}
           </MenuItem>
         </MenuPopup>
       </Menu>
@@ -438,7 +485,7 @@ function CloudLinkSwitch({
   disabled,
   disabledReason,
   onCheckedChange,
-  ariaLabel = "Enable T3 Connect",
+  ariaLabel,
 }: {
   readonly checked: boolean;
   readonly disabled: boolean;
@@ -446,9 +493,10 @@ function CloudLinkSwitch({
   readonly onCheckedChange?: (enabled: boolean) => void;
   readonly ariaLabel?: string;
 }) {
+  const { t } = useDomainI18n(p2Settings1Messages);
   const control = (
     <Switch
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t("savedEnv.enableT3ConnectAria")}
       checked={checked}
       disabled={disabled}
       {...(onCheckedChange ? { onCheckedChange } : {})}
@@ -466,6 +514,7 @@ function CloudLinkSwitch({
 
 /** Tunnel meter, plus the upgrade prompt after the relay refuses a tunnel at the cap. */
 function T3ConnectTunnelUsage({ tunnelLimit }: { readonly tunnelLimit: number | null }) {
+  const { t } = useDomainI18n(p2Settings1Messages);
   const usage = useManagedTunnelUsage();
   const accountPage = useT3ConnectAccountPage();
   const openAccountPage = accountPage.open;
@@ -489,7 +538,9 @@ function T3ConnectTunnelUsage({ tunnelLimit }: { readonly tunnelLimit: number | 
         action={
           // At the cap the alert below carries the same action.
           usage.upgrade && openAccountPage && !showLimitAlert ? (
-            <InlineButton onClick={() => openAccountPage("t3-chat")}>Get more tunnels</InlineButton>
+            <InlineButton onClick={() => openAccountPage("t3-chat")}>
+              {t("savedEnv.getMoreTunnels")}
+            </InlineButton>
           ) : null
         }
       />
@@ -521,6 +572,7 @@ function ConfiguredCloudLinkRow({
   readonly environmentId: EnvironmentId;
   readonly canManageRelay: boolean;
 }) {
+  const { t } = useDomainI18n(p2Settings1Messages);
   const {
     isSignedIn,
     linkState: cloudLinkState,
@@ -539,9 +591,7 @@ function ConfiguredCloudLinkRow({
   const [isUpdating, setIsUpdating] = useState(false);
   const [isUpdatingPreference, setIsUpdatingPreference] = useState(false);
 
-  const disabledReason = canManageRelay
-    ? null
-    : "Your session does not have permission to manage T3 Connect access.";
+  const disabledReason = canManageRelay ? null : t("savedEnv.noRelayPermission");
   const isBusy = isUpdating || isUpdatingPreference;
   const switchDisabled =
     !canManageRelay ||
@@ -555,7 +605,7 @@ function ConfiguredCloudLinkRow({
   const signedOut = isSignedIn === false;
   const signInButton = (
     <Button size="sm" variant="outline" onClick={openAuthPrompt}>
-      Sign in
+      {t("common.signIn")}
     </Button>
   );
   const refreshLinkState = useEffectEvent(cloudLinkState.refresh);
@@ -572,7 +622,11 @@ function ConfiguredCloudLinkRow({
       formatConnectReachable(reachability)
     ) : reachability?.status === "unreachable" ? (
       <span className="block text-destructive">
-        {[reachability.reason, reachability.hint, `Fix: ${reachability.fix}`]
+        {[
+          reachability.reason,
+          reachability.hint,
+          t("savedEnv.reachabilityFix", { fix: reachability.fix }),
+        ]
           .filter(Boolean)
           .join(" ")}{" "}
         <a
@@ -581,7 +635,7 @@ function ConfiguredCloudLinkRow({
           rel="noreferrer"
           className="underline underline-offset-2"
         >
-          More info
+          {t("diag.moreInfo")}
         </a>
       </span>
     ) : null;
@@ -594,15 +648,15 @@ function ConfiguredCloudLinkRow({
       toastManager.add({
         type: "success",
         title: enabled
-          ? "T3 Connect linked"
+          ? t("savedEnv.t3ConnectLinked")
           : publishAgentActivity
-            ? "T3 Connect tunnel disabled"
-            : "T3 Connect unlinked",
+            ? t("savedEnv.t3ConnectTunnelDisabled")
+            : t("savedEnv.t3ConnectUnlinked"),
         description: enabled
-          ? "This environment is available through T3 Connect."
+          ? t("savedEnv.t3ConnectLinkedDesc")
           : publishAgentActivity
-            ? "The managed tunnel was removed. Agent activity publishing stays on."
-            : "This environment is no longer available through T3 Connect.",
+            ? t("savedEnv.t3ConnectTunnelDisabledDesc")
+            : t("savedEnv.t3ConnectUnlinkedDesc"),
       });
     }
     setIsUpdating(false);
@@ -615,10 +669,10 @@ function ConfiguredCloudLinkRow({
     if (ok) {
       toastManager.add({
         type: "success",
-        title: enabled ? "Agent activity enabled" : "Agent activity disabled",
+        title: enabled ? t("savedEnv.agentActivityEnabled") : t("savedEnv.agentActivityDisabled"),
         description: enabled
-          ? "This environment publishes agent activity to your mobile clients."
-          : "This environment will stop publishing agent activity.",
+          ? t("savedEnv.agentActivityEnabledDesc")
+          : t("savedEnv.agentActivityDisabledDesc"),
       });
     }
     setIsUpdatingPreference(false);
@@ -634,10 +688,8 @@ function ConfiguredCloudLinkRow({
     if (ok) {
       toastManager.add({
         type: "success",
-        title: enabled ? "Webhooks held while offline" : "Webhooks no longer held",
-        description: enabled
-          ? "T3 Connect keeps webhook requests for up to 24 hours while this environment is offline."
-          : "Requests to an offline environment now fail. Anything already held is still delivered.",
+        title: enabled ? t("savedEnv.webhooksHeld") : t("savedEnv.webhooksNotHeld"),
+        description: enabled ? t("savedEnv.webhooksHeldDesc") : t("savedEnv.webhooksNotHeldDesc"),
       });
     }
     setIsUpdatingPreference(false);
@@ -652,18 +704,18 @@ function ConfiguredCloudLinkRow({
             connectDenial !== undefined && !managedTunnelActive
               ? connectDenial
               : signedOut
-                ? "Sign in to make this environment available to your other devices through T3 Connect."
+                ? t("savedEnv.t3ConnectSignedOutDesc")
                 : linkRevoked
-                  ? "This environment was removed from T3 Connect. Turn it on to link it again."
+                  ? t("savedEnv.t3ConnectRevokedDesc")
                   : managedTunnelActive
                     ? reachability?.status === "unreachable"
-                      ? "T3 Connect is on, but other devices cannot reach this environment."
+                      ? t("savedEnv.t3ConnectUnreachableDesc")
                       : reachability?.status === "reachable"
-                        ? "This environment is available to your other devices through T3 Connect."
-                        : "T3 Connect is on. Reachability has not been checked yet."
+                        ? t("savedEnv.t3ConnectReachableDesc")
+                        : t("savedEnv.t3ConnectUncheckedDesc")
                     : managedTunnelOutOfSync
-                      ? "T3 Connect is out of sync. This environment is linked only to publish agent activity, so other devices cannot connect. Turn T3 Connect on to repair it."
-                      : "Make this environment available to your other devices through T3 Connect."
+                      ? t("savedEnv.t3ConnectOutOfSyncDesc")
+                      : t("savedEnv.t3ConnectDefaultDesc")
           }
           status={operationError ?? cloudLinkState.error ?? reachabilityStatus}
           managed={managedTunnelActive ? undefined : connectDenial}
@@ -687,7 +739,7 @@ function ConfiguredCloudLinkRow({
       ) : linkRevoked ? (
         <SettingsRow
           title={searchableSetting("t3-connect").title}
-          description="This environment was removed from T3 Connect. Run `lancer connect link` on the host to link it again."
+          description={t("savedEnv.t3ConnectRevokedCliDesc")}
         />
       ) : null}
       {signedOut && isElectron ? null : (
@@ -695,8 +747,8 @@ function ConfiguredCloudLinkRow({
           title={searchableSetting("publish-agent-activity").title}
           description={
             signedOut
-              ? "Sign in to send activity to mobile notifications and Live Activities."
-              : "Send activity to mobile notifications and Live Activities without T3 Connect."
+              ? t("savedEnv.publishActivitySignedOutDesc")
+              : t("savedEnv.publishActivityDesc")
           }
           managed={connectDenial}
           control={
@@ -704,7 +756,7 @@ function ConfiguredCloudLinkRow({
               signInButton
             ) : (
               <CloudLinkSwitch
-                ariaLabel="Publish agent activity to mobile clients"
+                ariaLabel={t("savedEnv.publishActivityAria")}
                 checked={publishAgentActivity}
                 disabled={switchDisabled}
                 disabledReason={disabledReason}
@@ -717,11 +769,11 @@ function ConfiguredCloudLinkRow({
       {managedTunnelActive && !signedOut ? (
         <SettingsRow
           title={searchableSetting("hold-webhooks-while-offline").title}
-          description="Keep webhook requests for up to 24 hours while this environment is offline, then deliver them. Off: T3 Connect only forwards requests and stores nothing."
+          description={t("savedEnv.holdWebhooksDesc")}
           managed={connectDenial}
           control={
             <CloudLinkSwitch
-              ariaLabel="Hold webhook requests while this environment is offline"
+              ariaLabel={t("savedEnv.holdWebhooksAria")}
               checked={holdWebhooksWhileOffline}
               disabled={switchDisabled}
               disabledReason={disabledReason}
@@ -743,30 +795,25 @@ export function CloudLinkRow({
   readonly canReadRelay: boolean;
   readonly canManageRelay: boolean;
 }) {
+  const { t } = useDomainI18n(p2Settings1Messages);
   if (!hasCloudPublicConfig()) return null;
   if (!canReadRelay) {
-    return (
-      <SettingsRow
-        title="T3 Connect"
-        description="To edit these settings, pair this connection with both View relay and Manage relay permissions."
-      />
-    );
+    return <SettingsRow title="T3 Connect" description={t("savedEnv.cloudLinkNoReadDesc")} />;
   }
   return <ConfiguredCloudLinkRow environmentId={environmentId} canManageRelay={canManageRelay} />;
 }
 
 function EmptyRemoteEnvironments({ cloudEnabled = true }: { readonly cloudEnabled?: boolean }) {
+  const { t } = useDomainI18n(p2Settings1Messages);
   return (
     <Empty className="min-h-52">
       <EmptyMedia variant="icon">
         <ChevronsLeftRightEllipsisIcon />
       </EmptyMedia>
       <EmptyHeader>
-        <EmptyTitle>No saved remote environments</EmptyTitle>
+        <EmptyTitle>{t("savedEnv.emptyRemoteTitle")}</EmptyTitle>
         <EmptyDescription>
-          {cloudEnabled
-            ? "Click “Add environment” to pair another environment, or connect one from T3 Connect."
-            : "Click “Add environment” to pair another environment."}
+          {cloudEnabled ? t("savedEnv.emptyRemoteDescCloud") : t("savedEnv.emptyRemoteDescLocal")}
         </EmptyDescription>
       </EmptyHeader>
     </Empty>

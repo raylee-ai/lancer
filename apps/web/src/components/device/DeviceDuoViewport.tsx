@@ -5,6 +5,8 @@ import type { createPhoneInteraction } from "@lancer/client-runtime/device/phone
 import { createCanvasFrameSink } from "@lancer/client-runtime/device/frame";
 import type { DeviceScreenSize, DeviceStreamClient } from "@lancer/client-runtime/device/stream";
 import { createDuoPinch } from "@lancer/client-runtime/device/duo-control";
+import { useDomainI18n } from "~/i18n";
+import { p2DevicePreviewMessages } from "~/i18n/domains/p2_device_preview";
 import { mountDeviceViewer } from "./mountDeviceViewer";
 
 const loadDuoViewer = () => import("@lancer/client-runtime/device/duo-viewer");
@@ -21,6 +23,7 @@ export function DeviceDuoViewport(props: {
   readonly onControlRejectedListener: (listener: (() => void) | null) => void;
   readonly onUnavailable: () => void;
 }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   const viewerRef = useRef<
     (DuoViewer & { readonly sources: Record<1 | 3, HTMLCanvasElement> }) | null
   >(null);
@@ -154,7 +157,7 @@ export function DeviceDuoViewport(props: {
         />
         <canvas
           ref={mountViewer}
-          aria-label="Interactive 3D iPhone Duo. Drag the screen to interact. Drag outside it or swipe with two fingers to turn. Pinch over the device to open or close its hinge."
+          aria-label={t("deviceDuo.viewportAriaLabel")}
           className="size-full touch-none"
           onPointerDown={(event) => {
             if (event.button !== 0) return;

@@ -9,6 +9,8 @@ import { flushSync } from "react-dom";
 import { settlePromise, squashAtomCommandFailure } from "@lancer/client-runtime/state/runtime";
 import { isElectron } from "../../env";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { translateMessage, translateServerText, useDomainI18n, type UiLocale } from "../../i18n";
+import { sidebarMessages } from "../../i18n/domains/sidebar";
 import { cn } from "../../lib/utils";
 import { ensureLocalApi } from "../../localApi";
 import { useDesktopUpdateState } from "../../state/desktopUpdate";
@@ -16,12 +18,9 @@ import { usePrimaryManagedPolicy } from "../../state/managedPolicy";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
   canCheckForUpdate,
-  getArm64IntelBuildWarningDescription,
   getDesktopUpdateActionError,
-  getDesktopUpdateButtonTooltip,
   getDesktopUpdateDownloadedVersion,
   getDesktopUpdateIdleTooltip,
-  getDesktopUpdateInstallConfirmationMessage,
   isDesktopUpdateButtonDisabled,
   resolveDesktopUpdateButtonAction,
   shouldShowArm64IntelBuildWarning,
@@ -119,17 +118,67 @@ export function SidebarUpdateArchitectureWarning() {
   return isElectron ? <SidebarUpdateArchitectureWarningContent /> : null;
 }
 
+function localizedDesktopUpdateTooltip(
+  state: DesktopUpdateState,
+  t: ReturnType<typeof useDomainI18n<typeof sidebarMessages>>["t"],
+  locale: UiLocale,
+): string {
+  if (
+    state.notAppliedVersion !== undefined &&
+    (state.status === "available" || state.status === "downloaded") &&
+    getDesktopUpdateDownloadedVersion(state) === state.notAppliedVersion
+  ) {
+    return t("update.tooltip.notApplied", { version: state.notAppliedVersion });
+  }
+  if (state.status === "available") {
+    return state.availableVersion
+      ? t("update.tooltip.availableVersion", { version: state.availableVersion })
+      : t("update.tooltip.availableGeneric");
+  }
+  if (state.status === "downloading") {
+    return typeof state.downloadPercent === "number"
+      ? t("update.tooltip.downloadingPercent", { percent: Math.floor(state.downloadPercent) })
+      : t("update.tooltip.downloading");
+  }
+  if (state.status === "downloaded") {
+    const version = state.downloadedVersion ?? state.availableVersion;
+    return version
+      ? t("update.tooltip.downloadedVersion", { version })
+      : t("update.tooltip.downloadedGeneric");
+  }
+  if (state.status === "error") {
+    if (state.errorContext === "download" && state.availableVersion) {
+      return t("update.tooltip.downloadFailedVersion", { version: state.availableVersion });
+    }
+    if (state.errorContext === "install" && state.downloadedVersion) {
+      return t("update.tooltip.installFailedVersion", { version: state.downloadedVersion });
+    }
+    if (state.downloadedVersion) {
+      return t("update.tooltip.downloadedVersion", { version: state.downloadedVersion });
+    }
+    return state.message ? translateServerText(state.message, locale) : t("update.tooltip.failed");
+  }
+  return t("update.tooltip.upToDate");
+}
+
 function SidebarUpdateArchitectureWarningContent() {
+  const { t } = useDomainI18n(sidebarMessages);
   const state = useDesktopUpdateState();
   const visible = shouldShowArm64IntelBuildWarning(state);
-  const description = state && visible ? getArm64IntelBuildWarningDescription(state) : null;
+  if (!state || !visible) return null;
 
-  if (!visible || !description) return null;
+  const action = resolveDesktopUpdateButtonAction(state);
+  const description =
+    action === "download"
+      ? t("update.arm64WarningDownload")
+      : action === "install"
+        ? t("update.arm64WarningInstall")
+        : t("update.arm64WarningDefault");
 
   return (
     <Alert variant="warning">
       <TriangleAlertIcon />
-      <AlertTitle>Intel build on Apple Silicon</AlertTitle>
+      <AlertTitle>{t("update.arm64WarningTitle")}</AlertTitle>
       <AlertDescription>{description}</AlertDescription>
     </Alert>
   );
@@ -154,12 +203,19 @@ export async function downloadLocalUpdate(
     const actionError = shouldToastDesktopUpdateActionResult(result)
       ? getDesktopUpdateActionError(result)
       : null;
-    if (actionError) reportError("Could not download update", actionError);
+    if (actionError) {
+      reportError(
+        translateMessage(sidebarMessages, "update.couldNotDownload"),
+        translateServerText(actionError),
+      );
+    }
     return result.completed;
   } catch (error) {
     reportError(
-      "Could not start update download",
-      error instanceof Error ? error.message : "An unexpected error occurred.",
+      translateMessage(sidebarMessages, "update.couldNotStartDownload"),
+      error instanceof Error
+        ? translateServerText(error.message)
+        : translateMessage(sidebarMessages, "error.unexpected"),
     );
     return false;
   }
@@ -180,12 +236,17 @@ export async function installLocalUpdate(
       ? getDesktopUpdateActionError(result)
       : null;
     if (!actionError) return true;
-    reportError("Could not install update", actionError);
+    reportError(
+      translateMessage(sidebarMessages, "update.couldNotInstall"),
+      translateServerText(actionError),
+    );
     return false;
   } catch (error) {
     reportError(
-      "Could not install update",
-      error instanceof Error ? error.message : "An unexpected error occurred.",
+      translateMessage(sidebarMessages, "update.couldNotInstall"),
+      error instanceof Error
+        ? translateServerText(error.message)
+        : translateMessage(sidebarMessages, "error.unexpected"),
     );
     return false;
   }
@@ -196,6 +257,7 @@ export function SidebarUpdatePill() {
 }
 
 function SidebarUpdateControl() {
+  const { locale, t } = useDomainI18n(sidebarMessages);
   const state = useDesktopUpdateState();
   // The desktop updates this machine, whose policy the primary environment reports.
   const updatesDenial = managedUpdatesDenial(usePrimaryManagedPolicy());
@@ -245,17 +307,31 @@ function SidebarUpdateControl() {
     isDownloading,
     showCheckIcon,
   });
-  const idleTooltip =
+  const rawIdleTooltip =
     !showUpdateDetails && !showCheckIcon ? getDesktopUpdateIdleTooltip(state, updatesDenial) : null;
+  const idleTooltip = rawIdleTooltip
+    ? {
+        title:
+          rawIdleTooltip.title === "Updates unavailable"
+            ? t("update.unavailable")
+            : t("update.checkForUpdates"),
+        detail:
+          rawIdleTooltip.detail === null
+            ? null
+            : rawIdleTooltip.detail === "Automatic updates are not available in this build."
+              ? t("update.autoUnavailable")
+              : translateServerText(rawIdleTooltip.detail, locale),
+      }
+    : null;
   const tooltip = runsEverything
     ? everything.summary
     : showUpdateDetails
       ? state
-        ? getDesktopUpdateButtonTooltip(state)
-        : "Update available"
+        ? localizedDesktopUpdateTooltip(state, t, locale)
+        : t("update.available")
       : showCheckIcon
-        ? "Checking for updates…"
-        : (idleTooltip?.title ?? "Check for updates");
+        ? t("update.checking")
+        : (idleTooltip?.title ?? t("update.checkForUpdates"));
   const disabled = showCheckIcon
     ? true
     : runsEverything
@@ -299,16 +375,20 @@ function SidebarUpdateControl() {
     if (action === "install") {
       let confirmed = false;
       try {
+        const version = state.downloadedVersion ?? state.availableVersion;
         confirmed = await ensureLocalApi().dialogs.confirm(
-          getDesktopUpdateInstallConfirmationMessage(state),
+          version ? t("update.installConfirmWithVersion", { version }) : t("update.installConfirm"),
         );
       } catch (error) {
         setIsActionPending(false);
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Could not confirm update",
-            description: error instanceof Error ? error.message : "Update confirmation failed.",
+            title: t("update.couldNotConfirm"),
+            description:
+              error instanceof Error
+                ? translateServerText(error.message, locale)
+                : t("update.confirmFailed"),
           }),
         );
         return;
@@ -329,14 +409,12 @@ function SidebarUpdateControl() {
       .checkForUpdate()
       .then((result) => {
         if (result.checked) return;
+        const reason = updatesDenial ?? result.state.message;
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Could not check for updates",
-            description:
-              updatesDenial ??
-              result.state.message ??
-              "Automatic updates are not available in this build.",
+            title: t("update.couldNotCheck"),
+            description: reason ? translateServerText(reason, locale) : t("update.autoUnavailable"),
           }),
         );
       })
@@ -344,8 +422,11 @@ function SidebarUpdateControl() {
         toastManager.add(
           stackedThreadToast({
             type: "error",
-            title: "Could not check for updates",
-            description: error instanceof Error ? error.message : "Update check failed.",
+            title: t("update.couldNotCheck"),
+            description:
+              error instanceof Error
+                ? translateServerText(error.message, locale)
+                : t("update.checkFailed"),
           }),
         );
       })
@@ -374,8 +455,11 @@ function SidebarUpdateControl() {
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: "Could not update everything",
-          description: error instanceof Error ? error.message : "An unexpected error occurred.",
+          title: t("update.couldNotUpdateEverything"),
+          description:
+            error instanceof Error
+              ? translateServerText(error.message, locale)
+              : t("error.unexpected"),
         }),
       );
     }
@@ -452,7 +536,11 @@ function SidebarUpdateControl() {
   const updateButton = (
     <button
       type="button"
-      aria-label={idleTooltip?.detail ? `${tooltip}: ${idleTooltip.detail}` : tooltip}
+      aria-label={
+        idleTooltip?.detail
+          ? t("update.ariaLabelWithDetail", { title: tooltip, detail: idleTooltip.detail })
+          : tooltip
+      }
       aria-disabled={isInteractionDisabled || undefined}
       className={cn(
         "inline-flex size-8 items-center justify-center rounded-full outline-hidden ring-ring transition-colors focus-visible:ring-2 focus-visible:ring-inset",
@@ -551,7 +639,7 @@ function SidebarUpdateControl() {
         {showReleaseNotesPopover && state ? (
           <PopoverPopup
             align="center"
-            aria-label="Update release notes"
+            aria-label={t("update.releaseNotesAriaLabel")}
             initialFocus={false}
             onKeyDownCapture={(event) => {
               if (

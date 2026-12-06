@@ -22,6 +22,8 @@ import { Popover, PopoverPopup, PopoverTrigger } from "~/components/ui/popover";
 import { WizardPopup } from "~/components/ui/wizard";
 import { Spinner } from "~/components/ui/spinner";
 import { cn } from "~/lib/utils";
+import { useDomainI18n } from "~/i18n";
+import { p2DevicePreviewMessages } from "~/i18n/domains/p2_device_preview";
 import { focusPanelTerminalAfterClose } from "~/lib/terminalFocus";
 import {
   deviceEnvironment,
@@ -41,9 +43,6 @@ import {
 import { DeviceWorkspace } from "./DeviceWorkspace";
 import { PreviewPanelShell, type PreviewPanelMode } from "../preview/PreviewPanelShell";
 
-const platformLabel = (platform: DevicePlatform) =>
-  platform === "ios" ? "iOS Simulators" : "Android Emulators";
-
 const deviceKey = (device: Pick<DeviceSummary, "hostId" | "id">) =>
   `${device.hostId}\u0000${device.id}`;
 
@@ -54,6 +53,7 @@ export function DevicePanel(props: {
   readonly visible: boolean;
   readonly onDismissSetup: () => void;
 }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   const { environmentId, threadId } = props.threadRef;
   const { state, loaded, error: stateError, refresh: refreshState } = useDeviceState(environmentId);
   const list = useAtomCommand(deviceEnvironment.list, { reportFailure: false });
@@ -238,8 +238,9 @@ export function DevicePanel(props: {
           <DeviceHostUpdates state={state} environmentId={environmentId} />
           {bootingDevices.length > 0 ? (
             <div role="status" className="border-b px-3 py-2 text-xs text-muted-foreground">
-              Starting {bootingDevices.map((device) => device.name).join(", ")}… This can take a
-              minute.
+              {t("devicePanel.startingDevicesBanner", {
+                devices: bootingDevices.map((device) => device.name).join(", "),
+              })}
             </div>
           ) : null}
           {operationError ? (
@@ -252,7 +253,7 @@ export function DevicePanel(props: {
               key={`${environmentId}\u0000${deviceKey(activeDevice)}`}
               environmentId={environmentId}
               device={activeDevice}
-              hostLabel={activeHost?.label ?? "Device host"}
+              hostLabel={activeHost?.label ?? t("device.hostFallback")}
               hostKind={activeHost?.kind}
               hostDiagnostics={
                 diagnostics.find(({ hostId }) => hostId === activeDevice.hostId)?.detail
@@ -264,10 +265,10 @@ export function DevicePanel(props: {
             />
           ) : loading ? (
             <DeviceLoadingView
-              name={pendingDevice?.name ?? "Devices"}
+              name={pendingDevice?.name ?? t("devicePanel.devicesTitle")}
               description={
                 pendingDevice
-                  ? `${state.hosts.find((host) => host.id === pendingDevice.hostId)?.label ?? "Device host"} · ${pendingDevice.version}`
+                  ? `${state.hosts.find((host) => host.id === pendingDevice.hostId)?.label ?? t("device.hostFallback")} · ${pendingDevice.version}`
                   : ""
               }
               stage="opening"
@@ -275,17 +276,17 @@ export function DevicePanel(props: {
                 loadError ??
                 (pendingDevice
                   ? pendingDevice.booted
-                    ? "Opening device…"
-                    : "Starting device…"
+                    ? t("devicePanel.openingDevice")
+                    : t("devicePanel.startingDevice")
                   : state.hostStatus === "installing"
-                    ? (state.hostStatusDetail ?? "Installing device support…")
-                    : "Finding devices…")
+                    ? (state.hostStatusDetail ?? t("devicePanel.installingSupport"))
+                    : t("devicePanel.findingDevices"))
               }
               error={loadError !== null}
             >
               {loadError !== null ? (
                 <Button size="sm" variant="outline" onClick={refreshState}>
-                  Retry
+                  {t("devicePanel.retry")}
                 </Button>
               ) : null}
             </DeviceLoadingView>
@@ -305,8 +306,8 @@ export function DevicePanel(props: {
                       tabIndex={state.hostStatus === "failed" ? 0 : undefined}
                     >
                       {state.hostStatus === "failed"
-                        ? (state.hostStatusDetail ?? "The device hub failed to start.")
-                        : "No simulators or emulators were found on this environment."}
+                        ? (state.hostStatusDetail ?? t("devicePanel.hubFailedToStart"))
+                        : t("devicePanel.noDevicesFound")}
                     </p>
                   </>
                 ) : null}
@@ -316,7 +317,13 @@ export function DevicePanel(props: {
                       <section key={group.platform} className="space-y-3">
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <Smartphone className="size-4 shrink-0" />
-                          <h3 className="font-medium">{platformLabel(group.platform)}</h3>
+                          <h3 className="font-medium">
+                            {t(
+                              group.platform === "ios"
+                                ? "devicePanel.iosSimulators"
+                                : "devicePanel.androidEmulators",
+                            )}
+                          </h3>
                         </div>
                         <DiscoveryList>
                           {group.devices.map((device) => (
@@ -332,14 +339,19 @@ export function DevicePanel(props: {
                                   {device.name}
                                 </span>
                                 <span className="truncate text-xs text-muted-foreground">
-                                  {`${state.hosts.find((host) => host.id === device.hostId)?.label} · ${device.version} · ${device.booted ? "Running" : "Stopped"}`}
+                                  {`${state.hosts.find((host) => host.id === device.hostId)?.label} · ${device.version} · ${t(device.booted ? "devicePanel.running" : "devicePanel.stopped")}`}
                                 </span>
                               </div>
                               <Button
                                 variant="outline"
                                 size="sm"
                                 disabled={pendingDeviceKey !== null}
-                                aria-label={`${device.booted ? "Open" : "Start"} ${device.name}`}
+                                aria-label={t(
+                                  device.booted
+                                    ? "devicePanel.openDeviceAria"
+                                    : "devicePanel.startDeviceAria",
+                                  { name: device.name },
+                                )}
                                 onClick={() => void selectDevice(deviceKey(device))}
                               >
                                 {pendingDeviceKey === deviceKey(device) ? (
@@ -349,7 +361,7 @@ export function DevicePanel(props: {
                                 ) : (
                                   <Play />
                                 )}
-                                {device.booted ? "Open" : "Start"}
+                                {t(device.booted ? "devicePanel.open" : "devicePanel.start")}
                               </Button>
                             </div>
                           ))}
@@ -362,10 +374,7 @@ export function DevicePanel(props: {
                 !isAndroidDiscoveryUncertain(state) &&
                 !state.devices.some((device) => device.platform === "android") &&
                 !unavailablePlatforms.some((platform) => platform.platform === "android") ? (
-                  <p className="max-w-sm text-xs">
-                    No Android virtual devices found. Create one in Android Studio's Device Manager,
-                    then refresh.
-                  </p>
+                  <p className="max-w-sm text-xs">{t("devicePanel.noAndroidAvdHint")}</p>
                 ) : null}
                 {loaded && !hostBusy ? (
                   <Button
@@ -374,7 +383,7 @@ export function DevicePanel(props: {
                     size="sm"
                     onClick={() => void list({ environmentId, input: {} })}
                   >
-                    Refresh devices
+                    {t("devicePanel.refreshDevices")}
                   </Button>
                 ) : null}
               </div>
@@ -387,6 +396,7 @@ export function DevicePanel(props: {
 }
 
 function DeviceNotice(props: { readonly onDismiss: () => void; readonly children: ReactNode }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   return (
     <div
       role="alert"
@@ -402,7 +412,7 @@ function DeviceNotice(props: { readonly onDismiss: () => void; readonly children
       <Button
         size="icon-xs"
         variant="ghost"
-        aria-label="Dismiss device error"
+        aria-label={t("devicePanel.dismissError")}
         onClick={props.onDismiss}
       >
         <X />
@@ -417,6 +427,7 @@ function DeviceDiscoveryWarning(props: {
   readonly incompletePlatforms: readonly DevicePlatform[];
   readonly onRetry: () => Promise<unknown>;
 }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   const [open, setOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [dismissedCause, setDismissedCause] = useState<string | null>(null);
@@ -435,9 +446,17 @@ function DeviceDiscoveryWarning(props: {
       <span className="flex min-w-0 flex-1 basis-56 items-start gap-2">
         <CircleAlert className="mt-px size-3.5 shrink-0 text-warning-foreground" />
         <span className="min-w-0">
-          {platforms.length > 0
-            ? `${platforms.join(" and ")} ${platforms.length > 1 ? "lists" : "list"} on ${props.label} may be incomplete.`
-            : `Device discovery on ${props.label} reported a warning.`}
+          {platforms.length > 1
+            ? t("devicePanel.incompleteListMultiple", {
+                platforms: platforms.join(t("devicePanel.listAnd")),
+                label: props.label,
+              })
+            : platforms.length === 1
+              ? t("devicePanel.incompleteListSingle", {
+                  platform: platforms[0]!,
+                  label: props.label,
+                })
+              : t("devicePanel.discoveryWarning", { label: props.label })}
         </span>
       </span>
       <span className="ml-auto flex shrink-0 items-center gap-0.5">
@@ -446,21 +465,21 @@ function DeviceDiscoveryWarning(props: {
             size="micro"
             variant="ghost"
             disabled={retrying}
-            aria-label={`Retry device discovery on ${props.label}`}
+            aria-label={t("devicePanel.retryDiscoveryAria", { label: props.label })}
             onClick={() => {
               setRetrying(true);
               void props.onRetry().finally(() => setRetrying(false));
             }}
           >
-            {retrying ? "Retrying…" : "Retry"}
+            {t(retrying ? "devicePanel.retrying" : "devicePanel.retry")}
           </Button>
         ) : null}
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger
-            aria-label={`Details for ${props.label}`}
+            aria-label={t("devicePanel.detailsForAria", { label: props.label })}
             render={<Button size="micro" variant="ghost" />}
           >
-            Details
+            {t("devicePanel.details")}
           </PopoverTrigger>
           <PopoverPopup side="bottom" align="end" width="lg" padding="compact">
             <p className="whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
@@ -471,7 +490,7 @@ function DeviceDiscoveryWarning(props: {
         <Button
           size="icon-micro"
           variant="ghost"
-          aria-label={`Dismiss device warning for ${props.label}`}
+          aria-label={t("devicePanel.dismissWarningAria", { label: props.label })}
           onClick={() => {
             setOpen(false);
             setDismissedCause(cause);

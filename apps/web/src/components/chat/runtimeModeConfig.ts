@@ -5,6 +5,9 @@ import {
 } from "@lancer/contracts";
 import { type LucideIcon, LockIcon, PenLineIcon, ShieldOffIcon, SparklesIcon } from "lucide-react";
 
+import { translateMessage, type UiLocale } from "../../i18n";
+import { chatMessages } from "../../i18n/domains/chat";
+
 export const runtimeModeConfig: Record<
   RuntimeMode,
   { label: string; description: string; icon: LucideIcon }
@@ -32,6 +35,51 @@ export const runtimeModeConfig: Record<
   },
 };
 
+const runtimeModeMessageKeys: Record<
+  RuntimeMode,
+  {
+    readonly label:
+      | "runtimeMode.approvalRequired.label"
+      | "runtimeMode.autoAcceptEdits.label"
+      | "runtimeMode.auto.label"
+      | "runtimeMode.fullAccess.label";
+    readonly description:
+      | "runtimeMode.approvalRequired.description"
+      | "runtimeMode.autoAcceptEdits.description"
+      | "runtimeMode.auto.description"
+      | "runtimeMode.fullAccess.description";
+  }
+> = {
+  "approval-required": {
+    label: "runtimeMode.approvalRequired.label",
+    description: "runtimeMode.approvalRequired.description",
+  },
+  "auto-accept-edits": {
+    label: "runtimeMode.autoAcceptEdits.label",
+    description: "runtimeMode.autoAcceptEdits.description",
+  },
+  auto: {
+    label: "runtimeMode.auto.label",
+    description: "runtimeMode.auto.description",
+  },
+  "full-access": {
+    label: "runtimeMode.fullAccess.label",
+    description: "runtimeMode.fullAccess.description",
+  },
+};
+
+export function getRuntimeModeConfig(
+  mode: RuntimeMode,
+  locale?: UiLocale,
+): { label: string; description: string; icon: LucideIcon } {
+  const keys = runtimeModeMessageKeys[mode];
+  return {
+    icon: runtimeModeConfig[mode].icon,
+    label: translateMessage(chatMessages, keys.label, undefined, locale),
+    description: translateMessage(chatMessages, keys.description, undefined, locale),
+  };
+}
+
 export const runtimeModeOptions = Object.keys(runtimeModeConfig) as RuntimeMode[];
 
 /** The modes a provider supports (all when it reports none) and the mode a thread really runs in. */
@@ -49,9 +97,10 @@ export function resolveCompatibleRuntimeMode(
 export function resolveRuntimeModeOptions(
   modes: ReadonlyArray<RuntimeMode>,
   managedPolicy: ManagedPolicySummary | undefined,
+  locale?: UiLocale,
 ) {
   return modes.map((mode) => {
-    const option = { mode, ...runtimeModeConfig[mode] };
+    const option = { mode, ...getRuntimeModeConfig(mode, locale) };
     const disabledReason = managedRuntimeModeDenial(managedPolicy, mode);
     return disabledReason === undefined ? option : { ...option, disabledReason };
   });

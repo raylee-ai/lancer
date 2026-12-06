@@ -4,6 +4,9 @@ import type {
   ServerProviderCompatibilityAdvisory,
 } from "@lancer/contracts";
 
+import { getUiLocale, translateMessage, type UiLocale } from "../../i18n";
+import { providerMetaMessages, translateProviderMetaText } from "../../i18n/domains/providerMeta";
+
 export const PROVIDER_STATUS_STYLES = {
   disabled: {
     dot: "bg-muted-foreground/50",
@@ -44,62 +47,120 @@ export function getProviderStatusKey(provider: ServerProvider | undefined): Prov
   return provider?.status ?? "warning";
 }
 
-export function getProviderSummary(provider: ServerProvider | undefined) {
+export function getProviderSummary(
+  provider: ServerProvider | undefined,
+  locale: UiLocale = getUiLocale(),
+) {
+  const translateDetail = (detail: string | null | undefined) =>
+    detail ? translateProviderMetaText(detail, locale) : null;
+
   if (!provider) {
     return {
-      headline: "Checking provider status",
-      detail: "Waiting for the server to report installation and authentication details.",
+      headline: translateMessage(
+        providerMetaMessages,
+        "status.checkingHeadline",
+        undefined,
+        locale,
+      ),
+      detail: translateMessage(providerMetaMessages, "status.checkingDetail", undefined, locale),
     };
   }
   if (!provider.enabled || provider.status === "disabled") {
     return {
-      headline: "Disabled",
+      headline: translateMessage(
+        providerMetaMessages,
+        "status.disabledHeadline",
+        undefined,
+        locale,
+      ),
       detail:
-        provider.message ?? "This provider is installed but disabled for new sessions in Lancer.",
+        translateDetail(provider.message) ??
+        translateMessage(providerMetaMessages, "status.disabledDetail", undefined, locale),
     };
   }
   if (!provider.installed) {
     return {
-      headline: "Not found",
-      detail: provider.message ?? "CLI not detected on PATH.",
+      headline: translateMessage(
+        providerMetaMessages,
+        "status.notFoundHeadline",
+        undefined,
+        locale,
+      ),
+      detail:
+        translateDetail(provider.message) ??
+        translateMessage(providerMetaMessages, "status.notFoundDetail", undefined, locale),
     };
   }
   if (provider.auth.status === "unauthenticated") {
-    const authLabel = provider.auth.label ?? provider.auth.type;
+    const rawAuthLabel = provider.auth.label ?? provider.auth.type;
+    const authLabel = rawAuthLabel ? translateProviderMetaText(rawAuthLabel, locale) : null;
     return {
-      headline: authLabel ? `Not authenticated · ${authLabel}` : "Not authenticated",
-      detail: provider.message ?? null,
+      headline: authLabel
+        ? translateMessage(
+            providerMetaMessages,
+            "status.notAuthenticatedWithLabel",
+            { label: authLabel },
+            locale,
+          )
+        : translateMessage(providerMetaMessages, "status.notAuthenticated", undefined, locale),
+      detail: translateDetail(provider.message),
     };
   }
   if (isAntigravitySignInUnchecked(provider)) {
     return {
-      headline: "Installed · Sign-in not checked",
-      detail: provider.message ?? null,
+      headline: translateMessage(
+        providerMetaMessages,
+        "status.installedSignInUnchecked",
+        undefined,
+        locale,
+      ),
+      detail: translateDetail(provider.message),
     };
   }
   if (provider.status === "warning") {
     return {
-      headline: "Needs attention",
+      headline: translateMessage(
+        providerMetaMessages,
+        "status.needsAttentionHeadline",
+        undefined,
+        locale,
+      ),
       detail:
-        provider.message ?? "The provider is installed, but the server could not fully verify it.",
+        translateDetail(provider.message) ??
+        translateMessage(providerMetaMessages, "status.needsAttentionDetail", undefined, locale),
     };
   }
   if (provider.status === "error") {
     return {
-      headline: "Unavailable",
-      detail: provider.message ?? "The provider failed its startup checks.",
+      headline: translateMessage(
+        providerMetaMessages,
+        "status.unavailableHeadline",
+        undefined,
+        locale,
+      ),
+      detail:
+        translateDetail(provider.message) ??
+        translateMessage(providerMetaMessages, "status.unavailableDetail", undefined, locale),
     };
   }
   if (provider.auth.status === "authenticated") {
-    const authLabel = provider.auth.label ?? provider.auth.type;
+    const rawAuthLabel = provider.auth.label ?? provider.auth.type;
+    const authLabel = rawAuthLabel ? translateProviderMetaText(rawAuthLabel, locale) : null;
     return {
-      headline: authLabel ? `Authenticated · ${authLabel}` : "Authenticated",
-      detail: provider.message ?? null,
+      headline: authLabel
+        ? translateMessage(
+            providerMetaMessages,
+            "status.authenticatedWithLabel",
+            { label: authLabel },
+            locale,
+          )
+        : translateMessage(providerMetaMessages, "status.authenticated", undefined, locale),
+      detail: translateDetail(provider.message),
     };
   }
   return {
-    headline: "Available",
-    detail: provider.message ?? null,
+    headline: translateMessage(providerMetaMessages, "status.available", undefined, locale),
+    detail: translateDetail(provider.message),
   };
 }
 
@@ -113,16 +174,17 @@ export function getProviderVersionLabel(version: string | null | undefined) {
   return /^\d/.test(version) ? `v${version}` : version;
 }
 
-const COMPATIBILITY_TITLES = {
-  graceful: "Limited support",
-  unsupported: "Unsupported version",
-  broken: "Known broken version",
+const COMPATIBILITY_TITLE_KEYS = {
+  graceful: "compat.graceful",
+  unsupported: "compat.unsupported",
+  broken: "compat.broken",
 } as const;
 
 export function getProviderVersionAdvisoryPresentation(
   advisory: ServerProviderVersionAdvisory | undefined,
   compatibility?: ServerProviderCompatibilityAdvisory | undefined,
   showCompatibility = true,
+  locale: UiLocale = getUiLocale(),
 ): {
   readonly title: string;
   readonly detail: string;
@@ -145,10 +207,27 @@ export function getProviderVersionAdvisoryPresentation(
     // Latest package versions cannot be updated into recommendations requiring another package.
     const isAlreadyLatest = advisory?.status === "current";
     return {
-      title: COMPATIBILITY_TITLES[compatibility.status],
+      title: translateMessage(
+        providerMetaMessages,
+        COMPATIBILITY_TITLE_KEYS[compatibility.status],
+        undefined,
+        locale,
+      ),
       detail:
         compatibility.message ??
-        (recommendation ? `Use ${recommendation} for full support.` : "Update for full support."),
+        (recommendation
+          ? translateMessage(
+              providerMetaMessages,
+              "compat.useRecommendation",
+              { recommendation },
+              locale,
+            )
+          : translateMessage(
+              providerMetaMessages,
+              "compat.updateForFullSupport",
+              undefined,
+              locale,
+            )),
       updateCommand:
         targetVersion || latestIsIncompatible || isAlreadyLatest
           ? null
@@ -166,7 +245,12 @@ export function getProviderVersionAdvisoryPresentation(
     return null;
   }
 
-  const label = "Update available";
+  const label = translateMessage(
+    providerMetaMessages,
+    "advisory.updateAvailable",
+    undefined,
+    locale,
+  );
   const version = advisory.latestVersion;
   const versionLabel = getProviderVersionLabel(version);
 
@@ -175,8 +259,13 @@ export function getProviderVersionAdvisoryPresentation(
     detail:
       advisory.message ??
       (versionLabel
-        ? `${label}: install ${versionLabel}.`
-        : `${label}: install the latest provider version.`),
+        ? translateMessage(
+            providerMetaMessages,
+            "advisory.installVersion",
+            { version: versionLabel },
+            locale,
+          )
+        : translateMessage(providerMetaMessages, "advisory.installLatest", undefined, locale)),
     updateCommand: advisory.updateCommand,
     emphasis: "normal" as const,
     targetVersion: null,

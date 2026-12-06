@@ -4,12 +4,13 @@ import { ChevronRightIcon } from "lucide-react";
 import { fileBasename } from "@lancer/shared/path";
 import { observeResize } from "../../lib/observeResize";
 import { Fragment, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useDomainI18n } from "~/i18n";
+import { workspaceMessages } from "~/i18n/domains/workspace";
 import {
   actorName,
   clamp,
   clock,
   nativeClock,
-  EVENT_NAMES,
   eventLanes,
   eventPoint,
   outEase,
@@ -20,7 +21,27 @@ import { ProcessActorIcon, ProcessGlyph, useProcessData } from "./process-glyph"
 import type { ProcessEvent, ProcessSurfaceActions, ProcessViewState } from "./process-types";
 import { laneStyle } from "./process-types";
 import { cubicPath, processTreeRoutes } from "./process-curve-routes";
-import { t } from "./labels";
+import { t as labelT } from "./labels";
+
+const EVENT_KIND_KEYS: Readonly<Record<ProcessEvent["kind"], keyof typeof workspaceMessages>> = {
+  activity: "gittree.event.activity",
+  start: "gittree.event.start",
+  commit: "gittree.event.commit",
+  handoff: "gittree.event.handoff",
+  checkpoint: "gittree.event.checkpoint",
+  test: "gittree.event.test",
+  review: "gittree.event.review",
+  fork: "gittree.event.fork",
+  merge: "gittree.event.merge",
+  artifact: "gittree.event.artifact",
+  tool: "gittree.event.tool",
+  switch: "gittree.event.switch",
+  compact: "gittree.event.compact",
+  wait: "gittree.event.wait",
+  xref: "gittree.event.xref",
+  error: "gittree.event.error",
+  retry: "gittree.event.retry",
+};
 
 export function ProcessLaneHeads({
   state,
@@ -29,6 +50,7 @@ export function ProcessLaneHeads({
   readonly state: ProcessViewState;
   readonly actions: ProcessSurfaceActions;
 }) {
+  const { t } = useDomainI18n(workspaceMessages);
   const data = useProcessData();
   const heads = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line lancer/no-unreasoned-state-sync -- Synchronize graph viewport dimensions and scroll position with the actual DOM.
@@ -95,14 +117,17 @@ export function ProcessLaneHeads({
                   {actorName(data, current.actor)}
                 </>
               ) : (
-                "Unknown"
+                t("gittree.status.unknown")
               )}
             </span>
             <span
               className="p"
               style={{
                 visibility:
-                  current?.running || current?.unverified || lane.statusLabel === "Not started"
+                  current?.running ||
+                  current?.unverified ||
+                  lane.statusLabel === t("gittree.status.idle") ||
+                  lane.statusLabel === "Not started"
                     ? "hidden"
                     : undefined,
               }}
@@ -115,21 +140,21 @@ export function ProcessLaneHeads({
             </span>
             <span className="s">
               {lane.treeError
-                ? "History unavailable"
+                ? t("gittree.historyUnavailable")
                 : (lane.statusLabel ??
                   (!current
-                    ? "Not started"
+                    ? t("gittree.status.idle")
                     : current.unverified
-                      ? "Unverified"
+                      ? t("gittree.status.unverified")
                       : current.running
-                        ? t("lancer.process.running")
+                        ? labelT("lancer.process.running")
                         : waiting
-                          ? t("lancer.process.waiting")
+                          ? labelT("lancer.process.waiting")
                           : next
-                            ? `${events.filter((event) => event.time <= state.time).length}/${events.length} · ${EVENT_NAMES[next.kind]}`
+                            ? `${events.filter((event) => event.time <= state.time).length}/${events.length} · ${t(EVENT_KIND_KEYS[next.kind])}`
                             : current?.fail
-                              ? t("lancer.process.failed")
-                              : t("lancer.process.done")))}
+                              ? labelT("lancer.process.failed")
+                              : labelT("lancer.process.done")))}
             </span>
           </button>
         );
@@ -138,6 +163,7 @@ export function ProcessLaneHeads({
   );
 }
 export function ProcessLegend() {
+  const { t } = useDomainI18n(workspaceMessages);
   const data = useProcessData();
   const kinds = [
     ...new Set(
@@ -149,7 +175,7 @@ export function ProcessLegend() {
   if (!kinds.length) return null;
   return (
     <details className="lancer-tree-legend">
-      <summary>Event legend</summary>
+      <summary>{t("gittree.legendTitle")}</summary>
       <div className="lgd">
         {kinds.map((kind) => (
           <span key={kind} className="li" data-testid="process-legend-item">
@@ -164,7 +190,7 @@ export function ProcessLegend() {
                 />
               </span>
             </span>
-            {kind === "test-fail" ? "Test failed" : EVENT_NAMES[kind]}
+            {kind === "test-fail" ? t("gittree.event.testFail") : t(EVENT_KIND_KEYS[kind])}
           </span>
         ))}
       </div>
@@ -182,6 +208,7 @@ export function ProcessTree({
   readonly graphHeight?: number;
   readonly overview?: boolean;
 }) {
+  const { t } = useDomainI18n(workspaceMessages);
   const data = useProcessData();
   const ref = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 452, height: 552 });
@@ -483,13 +510,13 @@ export function ProcessTree({
               files.length === 1
                 ? fileBasename(files[0]!)
                 : files.length
-                  ? `${files.length} files`
+                  ? t("gittree.filesCount", { count: files.length })
                   : null;
             const fileAction =
               files.length === 1
-                ? `Open ${files[0]}`
+                ? t("gittree.openFile", { path: files[0]! })
                 : fileLabel
-                  ? `Choose from ${fileLabel}`
+                  ? t("gittree.chooseFromFiles", { label: fileLabel })
                   : null;
             const highlighted = state.highlighted === event.id || state.hovered === event.id;
             const waitConfirmed =
@@ -524,7 +551,7 @@ export function ProcessTree({
                   data-event-type={event.kind}
                   data-unverified={event.unverified || undefined}
                   data-testid={event.kind === "tool" ? "process-tool-node" : "process-event-node"}
-                  aria-label={`${EVENT_NAMES[event.kind]} · ${event.label}${fileAction ? ` · ${fileAction}` : ""}`}
+                  aria-label={`${t(EVENT_KIND_KEYS[event.kind])} · ${event.label}${fileAction ? ` · ${fileAction}` : ""}`}
                   style={{
                     ...laneStyle(lane.color),
                     left: singleLane ? 8 : p.x,
@@ -601,7 +628,7 @@ export function ProcessTree({
                   className="nd"
                   data-anchor-key={`tree:${next.id}`}
                   data-ghost-for={next.id}
-                  aria-label={`${EVENT_NAMES[next.kind]} · ${next.label}`}
+                  aria-label={`${t(EVENT_KIND_KEYS[next.kind])} · ${next.label}`}
                   style={{
                     ...laneStyle(lane.color),
                     left: p.x,
@@ -633,9 +660,9 @@ export function ProcessTree({
         >
           <div className="t">
             <ProcessGlyph event={tip.event} confirmed />
-            {EVENT_NAMES[tip.event.kind] === tip.event.label
+            {t(EVENT_KIND_KEYS[tip.event.kind]) === tip.event.label
               ? tip.event.label
-              : `${EVENT_NAMES[tip.event.kind]} · ${tip.event.label}`}
+              : `${t(EVENT_KIND_KEYS[tip.event.kind])} · ${tip.event.label}`}
           </div>
           <div className="k">
             {data.lanes.find((lane) => lane.id === tip.event.lane)?.name} ·{" "}

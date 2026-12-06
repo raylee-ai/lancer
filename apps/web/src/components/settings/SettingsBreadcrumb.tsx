@@ -1,34 +1,36 @@
+import { useDomainI18n } from "../../i18n";
+import { settingsMessages } from "../../i18n/domains/settings";
 import {
   WorkspaceBreadcrumb,
   WorkspaceBreadcrumbItem,
   WorkspaceBreadcrumbSeparator,
 } from "../WorkspaceBreadcrumb";
-import { SETTINGS_SECTION_LABELS } from "./settingsSearch";
-
-const SETTINGS_BREADCRUMB_LABELS: Readonly<Record<string, string>> = {
-  ...SETTINGS_SECTION_LABELS,
-  "/settings/diagnostics": "Diagnostics",
-  "/settings/open-source-licenses": "Open source licenses",
-};
-
-function settingsBreadcrumbLabel(pathname: string): string | null {
-  const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
-  return SETTINGS_BREADCRUMB_LABELS[normalizedPathname] ?? null;
-}
+import {
+  getSettingsSectionLabel,
+  SETTINGS_SECTION_LABELS,
+  type SettingsPath,
+} from "./settingsSearch";
 
 export function SettingsBreadcrumb({ pathname }: { pathname: string }) {
-  const sectionLabel = settingsBreadcrumbLabel(pathname);
+  const { locale, t } = useDomainI18n(settingsMessages);
+  const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
+  const sectionLabel =
+    normalizedPathname === "/settings/open-source-licenses"
+      ? t("breadcrumb.openSourceLicenses")
+      : normalizedPathname in SETTINGS_SECTION_LABELS
+        ? getSettingsSectionLabel(normalizedPathname as SettingsPath, locale)
+        : null;
 
   return (
-    <WorkspaceBreadcrumb ariaLabel="Settings breadcrumb">
+    <WorkspaceBreadcrumb ariaLabel={t("breadcrumb.ariaLabel")}>
       {sectionLabel ? (
         <>
-          <WorkspaceBreadcrumbItem>Settings</WorkspaceBreadcrumbItem>
+          <WorkspaceBreadcrumbItem>{t("breadcrumb.settings")}</WorkspaceBreadcrumbItem>
           <WorkspaceBreadcrumbSeparator />
         </>
       ) : null}
       <WorkspaceBreadcrumbItem current className="truncate">
-        {sectionLabel ?? "Settings"}
+        {sectionLabel ?? t("breadcrumb.settings")}
       </WorkspaceBreadcrumbItem>
     </WorkspaceBreadcrumb>
   );

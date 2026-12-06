@@ -6,6 +6,8 @@ import {
   type DesktopSnapShotState,
 } from "@lancer/contracts";
 import { useState, type ReactNode } from "react";
+import { useDomainI18n } from "../../i18n";
+import { p2Settings7Messages } from "../../i18n/domains/p2_settings_7";
 import { MacAccessibilityIcon, MacScreenRecordingIcon } from "../Icons";
 import { CaptureShortcutConfig } from "./CaptureShortcutConfig";
 import { Button } from "../ui/button";
@@ -22,45 +24,44 @@ import {
 } from "./SnapShotSetupDialog.logic";
 
 const SETUP_STEPS = [
-  { id: "access", label: "Access" },
-  { id: "shortcut", label: "Shortcut" },
+  { id: "access", labelKey: "snapshotSetup.stepAccess" },
+  { id: "shortcut", labelKey: "snapshotSetup.stepShortcut" },
 ] as const;
 
-const GNOME_ACCESS_COPY = {
+const GNOME_ACCESS_COPY_KEYS = {
   "not-installed": {
-    title: "Install the extension",
-    description:
-      "The Lancer GNOME extension lets you capture other windows and bring them into your draft. Sign out once after installing.",
+    title: "snapshotSetup.gnomeNotInstalledTitle",
+    description: "snapshotSetup.gnomeNotInstalledDescription",
   },
   "restart-required": {
-    title: "Extension installed",
-    description: "Save your work, then sign out and back in. Your setup will be waiting here.",
+    title: "snapshotSetup.gnomeRestartRequiredTitle",
+    description: "snapshotSetup.gnomeRestartRequiredDescription",
   },
   "update-required": {
-    title: "Update the extension",
-    description: "Install the update, then sign out and back in.",
+    title: "snapshotSetup.gnomeUpdateRequiredTitle",
+    description: "snapshotSetup.gnomeUpdateRequiredDescription",
   },
   "extensions-disabled": {
-    title: "Allow GNOME extensions",
-    description: "Open GNOME Extensions and turn on extensions, then check again.",
+    title: "snapshotSetup.gnomeExtensionsDisabledTitle",
+    description: "snapshotSetup.gnomeExtensionsDisabledDescription",
   },
   disabled: {
-    title: "Enable the extension",
-    description: "Enable Lancer SnapShots to start capturing windows.",
+    title: "snapshotSetup.gnomeDisabledTitle",
+    description: "snapshotSetup.gnomeDisabledDescription",
   },
   enabled: {
-    title: "Capture is ready",
-    description: "Next, choose your shortcut.",
+    title: "snapshotSetup.captureReadyTitle",
+    description: "snapshotSetup.captureReadyDescription",
   },
   unsupported: {
-    title: "Automatic capture isn't available",
-    description: "Use Take snapshot from the command palette to choose a window.",
+    title: "snapshotSetup.gnomeUnsupportedTitle",
+    description: "snapshotSetup.gnomeUnsupportedDescription",
   },
   error: {
-    title: "Couldn't set up the extension",
-    description: "Check Lancer SnapShots in GNOME Extensions, then try again.",
+    title: "snapshotSetup.gnomeErrorTitle",
+    description: "snapshotSetup.gnomeErrorDescription",
   },
-};
+} as const;
 
 export function SnapShotSetupDialog({
   state,
@@ -97,6 +98,7 @@ export function SnapShotSetupDialog({
   onClose: (completed: boolean) => Promise<void>;
   onLeaveStep: () => void;
 }) {
+  const { locale, t } = useDomainI18n(p2Settings7Messages);
   const [step, setStep] = useState(() => captureSetupInitialStep(state, initialStep));
   const [checking, setChecking] = useState(false);
   const [checked, setChecked] = useState(false);
@@ -114,7 +116,8 @@ export function SnapShotSetupDialog({
   const permissionStatus = usePermissionStatus(
     async () => {
       const refreshed = await onRefresh();
-      if (!refreshed?.macPermissions) throw new Error("Permission status unavailable");
+      if (!refreshed?.macPermissions)
+        throw new Error(t("snapshotSetup.permissionStatusUnavailable"));
       return refreshed.macPermissions;
     },
     state.macPermissions ?? { screenRecording: false, accessibility: false },
@@ -144,66 +147,67 @@ export function SnapShotSetupDialog({
   const accessCopy =
     state.message && !macPermissions
       ? {
-          title: "Let's try that again",
-          description: "Couldn't check snapshots. Try again to continue.",
+          title: t("snapshotSetup.retryAccessTitle"),
+          description: t("snapshotSetup.retryAccessDescription"),
         }
       : backend === "gnome" && extension
         ? extension.status === "enabled" && !accessReady
           ? {
-              title: "Check capture access",
-              description: "The extension isn't ready yet. Try again in a moment.",
+              title: t("snapshotSetup.checkAccessTitle"),
+              description: t("snapshotSetup.checkAccessDescription"),
             }
-          : GNOME_ACCESS_COPY[extension.status]
+          : {
+              title: t(GNOME_ACCESS_COPY_KEYS[extension.status].title),
+              description: t(GNOME_ACCESS_COPY_KEYS[extension.status].description),
+            }
         : helperBackend
           ? helper?.status === "ready"
             ? {
-                title: "Capture is ready",
-                description: "Next, choose your shortcut.",
+                title: t("snapshotSetup.captureReadyTitle"),
+                description: t("snapshotSetup.captureReadyDescription"),
               }
             : helper?.status === "error"
               ? {
-                  title: "Let's fix capture access",
-                  description: "Try reinstalling the capture helper, then check again.",
+                  title: t("snapshotSetup.fixAccessTitle"),
+                  description: t("snapshotSetup.fixAccessDescription"),
                 }
               : {
                   title:
                     helper?.status === "update-required"
-                      ? "Update the capture helper"
-                      : "Allow snapshots",
-                  description:
-                    "Lancer's capture helper lets you capture other apps and return to your draft. It's included with Lancer.",
+                      ? t("snapshotSetup.updateHelperTitle")
+                      : t("snapshotSetup.allowSnapshotsTitle"),
+                  description: t("snapshotSetup.helperDescription"),
                 }
           : backend === "niri"
             ? {
-                title: "Capture is ready",
-                description: "Next, choose your shortcut.",
+                title: t("snapshotSetup.captureReadyTitle"),
+                description: t("snapshotSetup.captureReadyDescription"),
               }
             : backend === "picker"
               ? {
-                  title: "Choose a window each time",
-                  description:
-                    "Your desktop doesn't support automatic capture. You'll choose the window to capture instead.",
+                  title: t("snapshotSetup.pickerTitle"),
+                  description: t("snapshotSetup.pickerDescription"),
                 }
               : {
-                  title: "Allow snapshots",
+                  title: t("snapshotSetup.allowSnapshotsTitle"),
                   description:
                     backend === "portal"
-                      ? "Your desktop may ask for permission when you first capture."
+                      ? t("snapshotSetup.portalDescription")
                       : macPermissions
                         ? macPermissionsReady
-                          ? "Test a snapshot of the current window. If macOS asks to bypass its window picker, choose Allow. The test image is discarded."
-                          : "Allow each permission, then continue."
-                        : "Allow access when prompted to start capturing windows.",
+                          ? t("snapshotSetup.macReadyDescription")
+                          : t("snapshotSetup.macPendingDescription")
+                        : t("snapshotSetup.directDescription"),
                 };
-  const title = step === "access" ? accessCopy.title : "Choose your shortcut";
+  const title = step === "access" ? accessCopy.title : t("snapshotSetup.shortcutTitle");
   const description =
     step === "access"
       ? accessCopy.description
       : configShortcut
-        ? "Click the shortcut, then press the keys you want."
+        ? t("snapshotSetup.shortcutConfigDescription")
         : state.mode === "portal"
-          ? "Choose your keys, then approve the permission prompt if asked."
-          : "Use both Shift keys, or record a different shortcut.";
+          ? t("snapshotSetup.shortcutPortalDescription")
+          : t("snapshotSetup.shortcutDefaultDescription");
   const stepIndex = SETUP_STEPS.findIndex(({ id }) => id === step);
   const details = [
     ...new Set(
@@ -231,9 +235,15 @@ export function SnapShotSetupDialog({
       }}
     >
       <WizardPopup showCloseButton={!busy}>
-        <WizardHeader title={desktop ? `Set up snapshots for ${desktop}` : "Set up snapshots"}>
+        <WizardHeader
+          title={
+            desktop
+              ? t("snapshotSetup.headerTitleWithDesktop", { desktop })
+              : t("snapshotSetup.headerTitle")
+          }
+        >
           <WizardSteps
-            steps={SETUP_STEPS.map((item) => item.label)}
+            steps={SETUP_STEPS.map((item) => t(item.labelKey))}
             currentStep={stepIndex}
             isStepDisabled={(index) => busy || index > stepIndex}
             onStepChange={(index) => {
@@ -257,7 +267,7 @@ export function SnapShotSetupDialog({
                     checked && !busy && !error ? "text-xs text-muted-foreground" : "sr-only"
                   }
                 >
-                  {checked && !busy && !error ? captureSetupCheckMessage(state) : null}
+                  {checked && !busy && !error ? captureSetupCheckMessage(state, locale) : null}
                 </p>
                 {macPermissions ? (
                   <PermissionChecklist
@@ -266,18 +276,18 @@ export function SnapShotSetupDialog({
                       {
                         id: "screenRecording",
                         icon: <MacScreenRecordingIcon className="size-8 shrink-0 drop-shadow-sm" />,
-                        title: "Screen Recording",
-                        description: "Capture the window you're using.",
+                        title: t("snapshotSetup.screenRecordingTitle"),
+                        description: t("snapshotSetup.screenRecordingDescription"),
                         granted: macPermissions.screenRecording,
                         onAllow: () => void onAction("allow-screen-recording"),
                       },
                       {
                         id: "accessibility",
                         icon: <MacAccessibilityIcon className="size-8 shrink-0 drop-shadow-sm" />,
-                        title: "Accessibility",
+                        title: t("snapshotSetup.accessibilityTitle"),
                         description: includeAccessibility
-                          ? "Include text and controls from the captured app."
-                          : "Optional. Include text and controls from the captured app.",
+                          ? t("snapshotSetup.accessibilityRequiredDescription")
+                          : t("snapshotSetup.accessibilityOptionalDescription"),
                         granted: macPermissions.accessibility,
                         onAllow: () => void onAction("allow-accessibility"),
                       },
@@ -296,7 +306,7 @@ export function SnapShotSetupDialog({
                     disabled={busy}
                     onClick={() => void onAction(installHelper)}
                   >
-                    Reinstall helper
+                    {t("snapshotSetup.reinstallHelper")}
                   </Button>
                 ) : null}
               </>
@@ -327,24 +337,26 @@ export function SnapShotSetupDialog({
                     disabled={busy}
                     onClick={() => void onAction("retry-shortcut")}
                   >
-                    {state.mode === "portal" ? "Shortcut permissions" : "Try again"}
+                    {state.mode === "portal"
+                      ? t("snapshotSetup.shortcutPermissions")
+                      : t("snapshotSetup.tryAgain")}
                   </Button>
                 ) : null}
               </div>
             )}
             {step === "shortcut" && !accessReady ? (
               <p role="alert" className="text-destructive">
-                Capture needs attention. Go back to check access.
+                {t("snapshotSetup.captureNeedsAttention")}
               </p>
             ) : null}
             {error ? (
               <p role="alert" className="text-destructive">
-                Couldn't finish this step. Try again or check Advanced for help.
+                {t("snapshotSetup.stepError")}
               </p>
             ) : null}
             {details.length > 0 || (step === "access" && (backend === "gnome" || helperBackend)) ? (
               <details className="text-xs text-muted-foreground">
-                <summary className="cursor-pointer">Advanced</summary>
+                <summary className="cursor-pointer">{t("common.advanced")}</summary>
                 <div className="mt-3 space-y-3">
                   {details.map((detail) => (
                     <p key={detail} className="break-words">
@@ -352,7 +364,7 @@ export function SnapShotSetupDialog({
                     </p>
                   ))}
                   {step === "access" && (backend === "gnome" || helperBackend) ? (
-                    <p>Included with Lancer. No download needed.</p>
+                    <p>{t("snapshotSetup.includedWithLancer")}</p>
                   ) : null}
                   {step === "access" && backend === "gnome" && extension?.status === "enabled" ? (
                     <Button
@@ -361,7 +373,7 @@ export function SnapShotSetupDialog({
                       disabled={busy}
                       onClick={() => void onAction("disable-extension")}
                     >
-                      Disable extension
+                      {t("snapshotSetup.disableExtension")}
                     </Button>
                   ) : null}
                   {step === "access" && helperBackend && helper?.status !== "not-installed" ? (
@@ -371,7 +383,7 @@ export function SnapShotSetupDialog({
                       disabled={busy}
                       onClick={() => void onAction(removeHelper)}
                     >
-                      Remove capture helper
+                      {t("snapshotSetup.removeCaptureHelper")}
                     </Button>
                   ) : null}
                 </div>
@@ -382,11 +394,11 @@ export function SnapShotSetupDialog({
         <WizardFooter>
           {step !== "access" ? (
             <Button variant="ghost" disabled={busy} onClick={() => changeStep("access")}>
-              Back
+              {t("snapshotSetup.back")}
             </Button>
           ) : null}
           <Button variant="ghost" disabled={busy} onClick={() => void onClose(false)}>
-            {wasEnabled ? "Close" : "Finish later"}
+            {wasEnabled ? t("snapshotSetup.close") : t("snapshotSetup.finishLater")}
           </Button>
           {step === "access" ? (
             helperBackend && !accessReady && helper?.status !== "ready" ? (
@@ -398,14 +410,14 @@ export function SnapShotSetupDialog({
                 }
               >
                 {checking
-                  ? "Checking…"
+                  ? t("common.checking")
                   : busy
-                    ? "Installing…"
+                    ? t("snapshotSetup.installing")
                     : helper?.status === "error"
-                      ? "Check again"
+                      ? t("snapshotSetup.checkAgain")
                       : helper?.status === "update-required"
-                        ? "Update helper"
-                        : "Install helper"}
+                        ? t("snapshotSetup.updateHelper")
+                        : t("snapshotSetup.installHelper")}
               </Button>
             ) : backend === "gnome" && !accessReady && extension?.status !== "enabled" ? (
               <Button
@@ -420,20 +432,20 @@ export function SnapShotSetupDialog({
                 }
               >
                 {checking
-                  ? "Checking…"
+                  ? t("common.checking")
                   : busy
                     ? install
-                      ? "Installing…"
+                      ? t("snapshotSetup.installing")
                       : enable
-                        ? "Enabling…"
-                        : "Working…"
+                        ? t("snapshotSetup.enabling")
+                        : t("snapshotSetup.working")
                     : install
                       ? extension?.status === "update-required"
-                        ? "Update extension"
-                        : "Install extension"
+                        ? t("snapshotSetup.updateExtension")
+                        : t("snapshotSetup.installExtension")
                       : enable
-                        ? "Enable extension"
-                        : "Check again"}
+                        ? t("snapshotSetup.enableExtension")
+                        : t("snapshotSetup.checkAgain")}
               </Button>
             ) : (
               <PermissionContinueButton
@@ -444,14 +456,14 @@ export function SnapShotSetupDialog({
                 }}
               >
                 {busy
-                  ? "Working…"
+                  ? t("snapshotSetup.working")
                   : macPermissions
-                    ? "Test capture and continue"
+                    ? t("snapshotSetup.testCaptureAndContinue")
                     : backend === "direct"
-                      ? "Allow capture"
+                      ? t("snapshotSetup.allowCapture")
                       : !accessReady && !macPermissions
-                        ? "Try again"
-                        : "Continue"}
+                        ? t("snapshotSetup.tryAgain")
+                        : t("snapshotSetup.continue")}
               </PermissionContinueButton>
             )
           ) : !configShortcut ? (
@@ -463,7 +475,11 @@ export function SnapShotSetupDialog({
                 if (!shortcutChanged || (await onSaveShortcut())) await onClose(true);
               }}
             >
-              {busy ? "Saving…" : shortcutChanged ? "Save and finish" : "Done"}
+              {busy
+                ? t("snapshotSetup.saving")
+                : shortcutChanged
+                  ? t("snapshotSetup.saveAndFinish")
+                  : t("snapshotSetup.done")}
             </Button>
           ) : null}
         </WizardFooter>

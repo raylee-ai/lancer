@@ -48,8 +48,11 @@ import {
   useUpdateScopedSettings,
 } from "./useScopedSettings";
 import { settingsScopeEnvironmentLabel } from "./settingsScopeAxis";
+import { translateMessage, type UiLocale, useDomainI18n } from "../../i18n";
+import { p2Settings2Messages } from "../../i18n/domains/p2_settings_2";
 
 export function WorktreesDirectoryRow() {
+  const { t } = useDomainI18n(p2Settings2Messages);
   const { connectedEnvironments, targets } = useSettingsScope();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -68,15 +71,13 @@ export function WorktreesDirectoryRow() {
   return (
     <SettingsRow
       {...searchableSetting("storage-worktrees-location")}
-      description={
-        "Folder where new worktrees are created, on any drive, such as D:\\worktrees or ~/worktrees. Existing worktrees stay where they are. Leave empty to use the Lancer data folder."
-      }
+      description={t("storage.worktreesDir.description")}
       serverScoped
       settingKeys={["worktreesDirectory"]}
       resetAction={
         mixed || settings.worktreesDirectory !== "" ? (
           <SettingResetButton
-            label="worktree location"
+            label={t("storage.worktreesDir.resetLabel")}
             onClick={() => updateSettings({ worktreesDirectory: "" })}
           />
         ) : null
@@ -84,10 +85,10 @@ export function WorktreesDirectoryRow() {
       control={
         <Input
           key={`${scopeKey}:${mixed}:${settings.worktreesDirectory}`}
-          aria-label="Worktree location"
+          aria-label={t("storage.worktreesDir.ariaLabel")}
           autoCapitalize="none"
           spellCheck={false}
-          placeholder={mixed ? "Mixed" : "Default"}
+          placeholder={mixed ? t("storage.mixed") : t("storage.worktreesDir.defaultPlaceholder")}
           defaultValue={mixed ? "" : settings.worktreesDirectory}
           onFocus={(event) => {
             draft.current = event.target.value;
@@ -120,6 +121,7 @@ function RetentionControl({
   onChange: (value: number | null) => void;
   minimum?: number;
 }) {
+  const { t } = useDomainI18n(p2Settings2Messages);
   const [draft, setDraft] = useState(value);
   const [savedValue, setSavedValue] = useState(value);
   if (savedValue !== value) {
@@ -148,20 +150,24 @@ function RetentionControl({
           }}
         >
           <NumberFieldGroup>
-            <NumberFieldDecrement aria-label={`Decrease ${label}`} />
+            <NumberFieldDecrement
+              aria-label={t("storage.retention.decreaseAriaLabel", { label })}
+            />
             <NumberFieldInput
-              aria-label={`${label} in days`}
+              aria-label={t("storage.retention.inputAriaLabel", { label })}
               size={5}
               className="w-auto grow-0 text-right"
             />
             <span aria-hidden="true" className="self-center pr-2 text-xs">
-              days
+              {t("storage.retention.days")}
             </span>
-            <NumberFieldIncrement aria-label={`Increase ${label}`} />
+            <NumberFieldIncrement
+              aria-label={t("storage.retention.increaseAriaLabel", { label })}
+            />
           </NumberFieldGroup>
         </NumberField>
       ) : (
-        <span className="text-xs text-muted-foreground">Off</span>
+        <span className="text-xs text-muted-foreground">{t("storage.off")}</span>
       )}
       <Switch
         aria-label={label}
@@ -172,23 +178,38 @@ function RetentionControl({
   );
 }
 
-const KEEP_WHEN_LABELS = {
-  "any-local-files": "Any local files",
-  "uncommitted-changes": "Uncommitted changes",
-  "tracked-changes": "Edited tracked files",
+const KEEP_WHEN_LABEL_KEYS = {
+  "any-local-files": "storage.keepWhen.anyLocalFiles",
+  "uncommitted-changes": "storage.keepWhen.uncommittedChanges",
+  "tracked-changes": "storage.keepWhen.trackedChanges",
 } as const;
 
 function lastRunSummary(
   entries: readonly { readonly label: string; readonly counts: string }[],
   machineCount: number,
+  locale: UiLocale,
 ) {
   const first = entries[0];
   if (!first) return "";
   if (machineCount <= 1) return first.counts;
   if (entries.length === machineCount && entries.every((entry) => entry.counts === first.counts)) {
-    return `${first.counts} on every machine`;
+    return translateMessage(
+      p2Settings2Messages,
+      "storage.lastRun.everyMachine",
+      { counts: first.counts },
+      locale,
+    );
   }
-  return entries.map((entry) => `${entry.label}: ${entry.counts}`).join(" · ");
+  return entries
+    .map((entry) =>
+      translateMessage(
+        p2Settings2Messages,
+        "storage.lastRun.entry",
+        { label: entry.label, counts: entry.counts },
+        locale,
+      ),
+    )
+    .join(" · ");
 }
 
 function CleanupResults({
@@ -198,6 +219,7 @@ function CleanupResults({
   report: StorageCleanupReport;
   environmentLabel: string;
 }) {
+  const { t } = useDomainI18n(p2Settings2Messages);
   return (
     <>
       {report.entries.map((entry, index) => {
@@ -205,10 +227,11 @@ function CleanupResults({
           entry.kind === "worktree"
             ? ((entry.threadId === null
                 ? entry.path
-                : entry.path?.split(/[\\/]/).findLast(Boolean)) ?? "Worktrees")
+                : entry.path?.split(/[\\/]/).findLast(Boolean)) ??
+              t("storage.cleanup.kindWorktrees"))
             : entry.kind === "logs"
-              ? "Rotated logs"
-              : "Browser artifacts";
+              ? t("storage.cleanup.kindRotatedLogs")
+              : t("storage.cleanup.kindBrowserArtifacts");
         return (
           <SettingsRow
             key={`${entry.path ?? entry.kind}:${entry.threadId ?? index}`}
@@ -219,23 +242,23 @@ function CleanupResults({
                   {entry.reason}
                 </span>
                 <span className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 border-l border-border/60 pl-3">
-                  <span>Machine</span>
+                  <span>{t("storage.cleanup.fieldMachine")}</span>
                   <span className="text-foreground/80">{environmentLabel}</span>
                   {entry.projectPath && (
                     <>
-                      <span>Project</span>
+                      <span>{t("storage.cleanup.fieldProject")}</span>
                       <code className="text-foreground/80">{entry.projectPath}</code>
                     </>
                   )}
                   {entry.path && (
                     <>
-                      <span>Folder</span>
+                      <span>{t("storage.cleanup.fieldFolder")}</span>
                       <code className="text-foreground/80">{entry.path}</code>
                     </>
                   )}
                   {entry.threadTitle && (
                     <>
-                      <span>Thread</span>
+                      <span>{t("storage.cleanup.fieldThread")}</span>
                       <span>{entry.threadTitle}</span>
                     </>
                   )}
@@ -248,7 +271,13 @@ function CleanupResults({
                 <span className="text-xs text-muted-foreground">
                   {[
                     entry.kind !== "worktree" && entry.files !== null
-                      ? `${entry.files.toLocaleString()} ${entry.files === 1 ? "file" : "files"}`
+                      ? entry.files === 1
+                        ? t("storage.cleanup.fileSingular", {
+                            count: entry.files.toLocaleString(),
+                          })
+                        : t("storage.cleanup.filePlural", {
+                            count: entry.files.toLocaleString(),
+                          })
                       : null,
                     entry.bytes !== null ? formatBytes(entry.bytes) : null,
                   ]
@@ -262,12 +291,15 @@ function CleanupResults({
       })}
       {report.omittedCount > 0 && (
         <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          {environmentLabel}: {report.omittedCount.toLocaleString()} more results.
+          {t("storage.cleanup.moreResults", {
+            label: environmentLabel,
+            count: report.omittedCount.toLocaleString(),
+          })}
         </p>
       )}
       {report.entries.length === 0 && report.omittedCount === 0 && (
         <p className="px-3 py-2.5 text-xs text-muted-foreground sm:px-4">
-          {environmentLabel}: Nothing needed cleanup.
+          {t("storage.cleanup.nothingNeeded", { label: environmentLabel })}
         </p>
       )}
     </>
@@ -284,6 +316,7 @@ const storageCleanupPermissionsAtom = environmentAtomList(
 );
 
 function CleanupSection() {
+  const { locale, t } = useDomainI18n(p2Settings2Messages);
   const nowMinute = useNowMinute();
   const nowMs = Date.parse(`${nowMinute}:00.000Z`);
   const { connectedEnvironments } = useSettingsScope();
@@ -328,20 +361,46 @@ function CleanupSection() {
   const summaries = supported.map((environment) => {
     const query = state.find((entry) => entry.environmentId === environment.environmentId);
     const report = query?.report ?? null;
+    const counts = report
+      ? report.counts.failed > 0
+        ? t("storage.cleanup.countsWithFailed", {
+            removed: report.counts.removed,
+            kept: report.counts.kept,
+            failed: report.counts.failed,
+          })
+        : t("storage.cleanup.counts", {
+            removed: report.counts.removed,
+            kept: report.counts.kept,
+          })
+      : "";
+    const description = report
+      ? report.counts.failed > 0
+        ? report.counts.failed === 1
+          ? t("storage.cleanup.lastRunSummaryFailedOne", {
+              time: formatRelativeTimeLabel(report.finishedAt, nowMs),
+              bytes: formatBytes(report.bytesFreed),
+              failed: report.counts.failed,
+            })
+          : t("storage.cleanup.lastRunSummaryFailedMany", {
+              time: formatRelativeTimeLabel(report.finishedAt, nowMs),
+              bytes: formatBytes(report.bytesFreed),
+              failed: report.counts.failed,
+            })
+        : t("storage.cleanup.lastRunSummary", {
+            time: formatRelativeTimeLabel(report.finishedAt, nowMs),
+            bytes: formatBytes(report.bytesFreed),
+          })
+      : query?.failed
+        ? t("storage.cleanup.loadLastRunError")
+        : query?.loading
+          ? t("storage.cleanup.loadingLastRun")
+          : t("storage.cleanup.neverRun");
     return {
       environment,
       report,
       label: settingsScopeEnvironmentLabel(environment, connectedEnvironments),
-      counts: report
-        ? `${report.counts.removed} removed, ${report.counts.kept} kept${report.counts.failed > 0 ? `, ${report.counts.failed} failed` : ""}`
-        : "",
-      description: report
-        ? `Last run ${formatRelativeTimeLabel(report.finishedAt, nowMs)}. ${formatBytes(report.bytesFreed)} recovered.${report.counts.failed > 0 ? ` ${report.counts.failed} ${report.counts.failed === 1 ? "item" : "items"} couldn't be removed.` : ""}`
-        : query?.failed
-          ? "Could not load the last run."
-          : query?.loading
-            ? "Loading last run…"
-            : "Cleanup hasn't run yet.",
+      counts,
+      description,
     };
   });
   const deleteNow = async () => {
@@ -359,13 +418,13 @@ function CleanupSection() {
             if (failures.length > 0)
               toastManager.add({
                 type: "error",
-                title: `Cleanup failed on ${environment.label}`,
+                title: t("storage.cleanup.toastFailedTitle", { label: environment.label }),
                 description: failures[0]!.reason,
               });
           } else if (!isAtomCommandInterrupted(result)) {
             toastManager.add({
               type: "error",
-              title: `Could not run cleanup on ${environment.label}`,
+              title: t("storage.cleanup.toastCouldNotRunTitle", { label: environment.label }),
               description: String(squashAtomCommandFailure(result)),
             });
           }
@@ -373,18 +432,19 @@ function CleanupSection() {
     ).finally(() => setPending(false));
   };
   return (
-    <SettingsSection id="storage-cleanup" title="Cleanup" variant="plain">
+    <SettingsSection id="storage-cleanup" title={t("storage.cleanup.sectionTitle")} variant="plain">
       <SettingsGroup>
         <SettingsRow
           {...searchableSetting("storage-delete-now")}
           description={
             <span>
               {!hasRules
-                ? "Turn on a cleanup rule to use this."
+                ? t("storage.cleanup.turnOnRuleHint")
                 : summaries.map(({ environment, label, description }) => (
                     <span key={environment.environmentId} className="block">
-                      {supported.length > 1 ? `${label}: ` : ""}
-                      {description}
+                      {supported.length > 1
+                        ? t("storage.cleanup.machineSummary", { label, description })
+                        : description}
                     </span>
                   ))}
             </span>
@@ -396,7 +456,7 @@ function CleanupSection() {
               disabled={pending || !hasRules || !state.some((entry) => entry.allowed)}
               onClick={() => void deleteNow()}
             >
-              {pending ? "Deleting…" : "Delete now"}
+              {pending ? t("storage.cleanup.deleting") : t("storage.cleanup.deleteNow")}
             </Button>
           }
         />
@@ -404,11 +464,12 @@ function CleanupSection() {
       {summaries.some(({ report }) => report !== null) && (
         <FoldedSettingsSection
           id="storage-cleanup-last-run"
-          title="Last run"
+          title={t("storage.cleanup.lastRunTitle")}
           headerPlacement="inside"
           summary={lastRunSummary(
             summaries.filter(({ report }) => report !== null),
             connectedEnvironments.length,
+            locale,
           )}
         >
           {summaries.map(
@@ -441,6 +502,7 @@ function supportsStorageCleanup(
 
 /** Narrows a mixed selection to the machines that support cleanup. */
 function StorageCleanupScopeNotice() {
+  const { t } = useDomainI18n(p2Settings2Messages);
   const { connectedEnvironments } = useSettingsScope();
   return (
     <SettingsScopeNotice
@@ -453,12 +515,13 @@ function StorageCleanupScopeNotice() {
         )
         .map((environment) => environment.environmentId)}
     >
-      Update the selected environments to use storage cleanup, or choose a machine that supports it.
+      {t("storage.scopeNotice.updateEnvironments")}
     </SettingsScopeNotice>
   );
 }
 
 export function WorktreeCleanupSection() {
+  const { t } = useDomainI18n(p2Settings2Messages);
   const { scope, environments, connectedEnvironments, targets, target } = useSettingsScope();
   const scopedSettings = useScopedSettings();
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
@@ -481,7 +544,7 @@ export function WorktreeCleanupSection() {
           key
         ] !== settings[key],
     )
-      ? "Mixed across selected machines"
+      ? t("storage.mixedAcrossMachines")
       : undefined;
   // A policy locks these through worktreeCleanup, which also reaches each project's own rules.
   const lockablePath = (key: keyof WorktreeCleanupRules) =>
@@ -501,33 +564,41 @@ export function WorktreeCleanupSection() {
     )
   ) {
     return (
-      <SettingsSection id="storage-worktrees" title="Cleanup" variant="plain">
+      <SettingsSection
+        id="storage-worktrees"
+        title={t("storage.cleanup.sectionTitle")}
+        variant="plain"
+      >
         <SettingsScopeNotice inline target="all">
-          Update the selected machines to configure project worktree cleanup.
+          {t("storage.scopeNotice.updateMachinesForProject")}
         </SettingsScopeNotice>
       </SettingsSection>
     );
   }
   if (!supportsStorageCleanup(connectedEnvironments)) {
     return (
-      <SettingsSection id="storage-worktrees" title="Cleanup" variant="plain">
+      <SettingsSection
+        id="storage-worktrees"
+        title={t("storage.cleanup.sectionTitle")}
+        variant="plain"
+      >
         <StorageCleanupScopeNotice />
       </SettingsSection>
     );
   }
 
   return (
-    <SettingsSection id="storage-worktrees" title="Cleanup">
+    <SettingsSection id="storage-worktrees" title={t("storage.cleanup.sectionTitle")}>
       <>
         {isProjectScope && (
           <SettingsRow
-            title="Automatic worktree cleanup"
+            title={t("storage.worktree.autoTitle")}
             description={
               mode === "off"
-                ? "Keep this project's worktrees until you delete them manually."
+                ? t("storage.worktree.autoDescOff")
                 : mode === "custom"
-                  ? "Use these rules for this project."
-                  : "Use each machine's worktree cleanup settings."
+                  ? t("storage.worktree.autoDescCustom")
+                  : t("storage.worktree.autoDescInherit")
             }
             serverScoped
             settingKeys={["worktreeCleanup"]}
@@ -542,21 +613,21 @@ export function WorktreeCleanupSection() {
                     updateSettings({ worktreeCleanup: { mode: "custom", rules: {} } });
                 }}
               >
-                <SelectTrigger size="sm" aria-label="Automatic worktree cleanup">
+                <SelectTrigger size="sm" aria-label={t("storage.worktree.autoTitle")}>
                   <SelectValue>
                     {mixedModes
-                      ? "Mixed"
+                      ? t("storage.mixed")
                       : mode === "inherit"
-                        ? "Inherit"
+                        ? t("storage.worktree.modeInherit")
                         : mode === "off"
-                          ? "Off"
-                          : "Custom"}
+                          ? t("storage.off")
+                          : t("storage.worktree.modeCustom")}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="inherit">Inherit</SelectItem>
-                  <SelectItem value="off">Off</SelectItem>
-                  <SelectItem value="custom">Custom</SelectItem>
+                  <SelectItem value="inherit">{t("storage.worktree.modeInherit")}</SelectItem>
+                  <SelectItem value="off">{t("storage.off")}</SelectItem>
+                  <SelectItem value="custom">{t("storage.worktree.modeCustom")}</SelectItem>
                 </SelectPopup>
               </Select>
             }
@@ -565,42 +636,42 @@ export function WorktreeCleanupSection() {
         {(!isProjectScope || (!mixedModes && mode === "custom")) && (
           <>
             <SettingsRow
-              title="Delete worktrees with deleted threads"
+              title={t("storage.worktree.deleteOnDeleteTitle")}
               status={ruleStatus("worktreeOnDelete")}
               managedPaths={lockablePath("worktreeOnDelete")}
-              description="Remove unused worktrees when active or archived threads are deleted. Worktrees with local changes are kept."
+              description={t("storage.worktree.deleteOnDeleteDesc")}
               serverScoped={!isProjectScope}
               control={
                 <Switch
-                  aria-label="Delete worktrees with deleted threads"
+                  aria-label={t("storage.worktree.deleteOnDeleteTitle")}
                   checked={settings.worktreeOnDelete}
                   onCheckedChange={(worktreeOnDelete) => updateWorktree({ worktreeOnDelete })}
                 />
               }
             />
             <SettingsRow
-              title="Delete merged worktrees"
+              title={t("storage.worktree.deleteMergedTitle")}
               status={ruleStatus("worktreeOnMerge")}
               managedPaths={lockablePath("worktreeOnMerge")}
-              description="Remove worktrees whose pull request is merged and whose commits are included in the default branch."
+              description={t("storage.worktree.deleteMergedDesc")}
               serverScoped={!isProjectScope}
               control={
                 <Switch
-                  aria-label="Delete merged worktrees"
+                  aria-label={t("storage.worktree.deleteMergedTitle")}
                   checked={settings.worktreeOnMerge}
                   onCheckedChange={(worktreeOnMerge) => updateWorktree({ worktreeOnMerge })}
                 />
               }
             />
             <SettingsRow
-              title="Delete inactive worktrees"
+              title={t("storage.worktree.deleteInactiveTitle")}
               status={ruleStatus("worktreeAfterDays")}
               managedPaths={lockablePath("worktreeAfterDays")}
-              description="Remove worktrees after their threads have been inactive for this many days. Branches and thread history are kept."
+              description={t("storage.worktree.deleteInactiveDesc")}
               serverScoped={!isProjectScope}
               control={
                 <RetentionControl
-                  label="Delete inactive worktrees"
+                  label={t("storage.worktree.deleteInactiveTitle")}
                   value={settings.worktreeAfterDays}
                   onChange={(worktreeAfterDays) => updateWorktree({ worktreeAfterDays })}
                 />
@@ -617,21 +688,21 @@ export function WorktreeCleanupSection() {
                     true,
                 ) && (
                   <SettingsRow
-                    title="Delete settled worktrees"
+                    title={t("storage.worktree.deleteSettledTitle")}
                     managedPaths={lockablePath("worktreeSettledAfterDays")}
                     status={[
                       ruleStatus("worktreeSettledAfterDays"),
                       environments.length > connectedEnvironments.length
-                        ? "Offline machines will not get this setting"
+                        ? t("storage.worktree.offlineMachinesStatus")
                         : undefined,
                     ]
                       .filter(Boolean)
-                      .join(". ")}
-                    description="Remove worktrees this many days after their thread settles. Set 0 days to remove them at the next cleanup. Branches and thread history are kept."
+                      .join(t("storage.sentenceSeparator"))}
+                    description={t("storage.worktree.deleteSettledDesc")}
                     serverScoped={!isProjectScope}
                     control={
                       <RetentionControl
-                        label="Delete settled worktrees"
+                        label={t("storage.worktree.deleteSettledTitle")}
                         value={settings.worktreeSettledAfterDays}
                         minimum={0}
                         onChange={(worktreeSettledAfterDays) =>
@@ -642,14 +713,14 @@ export function WorktreeCleanupSection() {
                   />
                 )}
               <SettingsRow
-                title="Delete unchanged worktrees"
+                title={t("storage.worktree.deleteUnchangedTitle")}
                 status={ruleStatus("worktreeUnchanged")}
                 managedPaths={lockablePath("worktreeUnchanged")}
-                description="Remove worktrees with no commits beyond the default branch."
+                description={t("storage.worktree.deleteUnchangedDesc")}
                 serverScoped={!isProjectScope}
                 control={
                   <Switch
-                    aria-label="Delete unchanged worktrees"
+                    aria-label={t("storage.worktree.deleteUnchangedTitle")}
                     checked={settings.worktreeUnchanged}
                     onCheckedChange={(worktreeUnchanged) => updateWorktree({ worktreeUnchanged })}
                   />
@@ -665,10 +736,10 @@ export function WorktreeCleanupSection() {
                   managedPaths={lockablePath("worktreeKeepWhen")}
                   description={
                     settings.worktreeKeepWhen === "any-local-files"
-                      ? "Includes ignored files, except node_modules."
+                      ? t("storage.worktree.keepWhenDescAnyLocal")
                       : settings.worktreeKeepWhen === "tracked-changes"
-                        ? "Deletes untracked and ignored files, including .env."
-                        : "Keeps edits and untracked files. Deletes ignored files, including .env."
+                        ? t("storage.worktree.keepWhenDescTracked")
+                        : t("storage.worktree.keepWhenDescUncommitted")
                   }
                   serverScoped={!isProjectScope}
                   control={
@@ -683,17 +754,23 @@ export function WorktreeCleanupSection() {
                           updateWorktree({ worktreeKeepWhen: next });
                       }}
                     >
-                      <SelectTrigger size="sm" aria-label="Keep worktrees with local changes">
+                      <SelectTrigger size="sm" aria-label={t("storage.worktree.keepWhenAriaLabel")}>
                         <SelectValue>
                           {ruleStatus("worktreeKeepWhen")
-                            ? "Mixed"
-                            : KEEP_WHEN_LABELS[settings.worktreeKeepWhen]}
+                            ? t("storage.mixed")
+                            : t(KEEP_WHEN_LABEL_KEYS[settings.worktreeKeepWhen])}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectPopup align="end" alignItemWithTrigger={false}>
-                        <SelectItem value="any-local-files">Any local files</SelectItem>
-                        <SelectItem value="uncommitted-changes">Uncommitted changes</SelectItem>
-                        <SelectItem value="tracked-changes">Edited tracked files</SelectItem>
+                        <SelectItem value="any-local-files">
+                          {t("storage.keepWhen.anyLocalFiles")}
+                        </SelectItem>
+                        <SelectItem value="uncommitted-changes">
+                          {t("storage.keepWhen.uncommittedChanges")}
+                        </SelectItem>
+                        <SelectItem value="tracked-changes">
+                          {t("storage.keepWhen.trackedChanges")}
+                        </SelectItem>
                       </SelectPopup>
                     </Select>
                   }
@@ -709,6 +786,7 @@ export function WorktreeCleanupSection() {
 
 /** Retention for logs and captures, and the manual cleanup run, which covers worktrees too. */
 export function StorageCleanupSections() {
+  const { t } = useDomainI18n(p2Settings2Messages);
   const { scope, connectedEnvironments, targets } = useSettingsScope();
   const scopedSettings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -730,11 +808,11 @@ export function StorageCleanupSections() {
   const settledLogsStatus = useDebouncedValue(`${targetIdsKey}:${logsMixed}`, 300);
   const artifactsStatus =
     targets.length > 1 && settledArtifactsStatus === `${targetIdsKey}:true`
-      ? "Mixed across selected machines"
+      ? t("storage.mixedAcrossMachines")
       : undefined;
   const logsStatus =
     targets.length > 1 && settledLogsStatus === `${targetIdsKey}:true`
-      ? "Mixed across selected machines"
+      ? t("storage.mixedAcrossMachines")
       : undefined;
   if (scope.kind === "project" || scope.kind === "checkout") return null;
   const update = (patch: Partial<StorageCleanupSettings>) =>
@@ -751,7 +829,11 @@ export function StorageCleanupSections() {
     return (
       <>
         {databaseStorageNotice}
-        <SettingsSection id="storage-artifacts" title="Artifacts and logs" variant="plain">
+        <SettingsSection
+          id="storage-artifacts"
+          title={t("storage.artifacts.sectionTitle")}
+          variant="plain"
+        >
           <StorageCleanupScopeNotice />
         </SettingsSection>
       </>
@@ -761,17 +843,17 @@ export function StorageCleanupSections() {
   return (
     <>
       {databaseStorageNotice}
-      <SettingsSection id="storage-artifacts" title="Artifacts and logs">
+      <SettingsSection id="storage-artifacts" title={t("storage.artifacts.sectionTitle")}>
         <AnimatedHeight>
           <SettingsRow
-            title="Delete old browser artifacts"
+            title={t("storage.artifacts.deleteBrowserTitle")}
             status={artifactsStatus}
             managedPaths={["storageCleanup.browserArtifactsAfterDays"]}
-            description="Delete saved browser captures after this many days. Older capture links will no longer open."
+            description={t("storage.artifacts.deleteBrowserDesc")}
             serverScoped
             control={
               <RetentionControl
-                label="Delete old browser artifacts"
+                label={t("storage.artifacts.deleteBrowserTitle")}
                 value={settings.browserArtifactsAfterDays}
                 onChange={(browserArtifactsAfterDays) => update({ browserArtifactsAfterDays })}
               />
@@ -780,14 +862,14 @@ export function StorageCleanupSections() {
         </AnimatedHeight>
         <AnimatedHeight>
           <SettingsRow
-            title="Delete old rotated logs"
+            title={t("storage.artifacts.deleteLogsTitle")}
             status={logsStatus}
             managedPaths={["storageCleanup.logsAfterDays"]}
-            description="Delete inactive rotated log files after this many days. Current logs are kept."
+            description={t("storage.artifacts.deleteLogsDesc")}
             serverScoped
             control={
               <RetentionControl
-                label="Delete old rotated logs"
+                label={t("storage.artifacts.deleteLogsTitle")}
                 value={settings.logsAfterDays}
                 onChange={(logsAfterDays) => update({ logsAfterDays })}
               />

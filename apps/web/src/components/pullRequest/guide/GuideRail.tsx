@@ -1,6 +1,8 @@
 import type { PullRequestReviewGuideStop } from "@lancer/contracts";
 import { CheckIcon } from "lucide-react";
 
+import { useDomainI18n } from "~/i18n";
+import { p2Pr1Messages } from "~/i18n/domains/p2_pr_1";
 import { cn } from "~/lib/utils";
 
 import { Badge } from "../../ui/badge";
@@ -17,6 +19,7 @@ export function GuideRail({
   seen: ReadonlySet<number>;
   onSelect: (position: number) => void;
 }) {
+  const { t } = useDomainI18n(p2Pr1Messages);
   const reviewed = seen.size;
   const renderStop = (stop: PullRequestReviewGuideStop, index: number) => (
     <li key={index}>
@@ -29,7 +32,7 @@ export function GuideRail({
           <>
             {stop.attention !== null ? (
               <Badge size="sm" variant="warning">
-                Look closely
+                {t("guideRail.lookClosely")}
               </Badge>
             ) : null}
             <span>{stopSubline(stop)}</span>
@@ -40,9 +43,9 @@ export function GuideRail({
   );
 
   return (
-    <nav aria-label="Review tour" className="flex min-h-0 flex-col gap-4">
+    <nav aria-label={t("guideRail.reviewTourAria")} className="flex min-h-0 flex-col gap-4">
       <p className="text-xs text-muted-foreground tabular-nums @max-[56rem]/guide:hidden">
-        {reviewed} of {stops.length} read
+        {t("guideRail.readProgress", { reviewed, total: stops.length })}
       </p>
       <div className="flex flex-col gap-4">
         <ol className="flex flex-col gap-0.5">{stops.map(renderStop)}</ol>
@@ -88,6 +91,7 @@ function RailRow({
 }
 
 function StopBullet({ number, seen }: { number: number; seen: boolean }) {
+  const { t } = useDomainI18n(p2Pr1Messages);
   return (
     <span
       className={cn(
@@ -95,7 +99,11 @@ function StopBullet({ number, seen }: { number: number; seen: boolean }) {
         seen ? "border-success/40 text-success-foreground" : "border-border text-muted-foreground",
       )}
     >
-      {seen ? <CheckIcon aria-label={`Stop ${number}, read`} className="size-3" /> : number}
+      {seen ? (
+        <CheckIcon aria-label={t("guideRail.stopReadAria", { number })} className="size-3" />
+      ) : (
+        number
+      )}
     </span>
   );
 }

@@ -3,23 +3,31 @@ import type {
   OrchestrationV2ProjectedTurnItem,
 } from "@lancer/contracts";
 import * as DateTime from "effect/DateTime";
+import { translateMessage } from "~/i18n";
+import { workspaceMessages } from "~/i18n/domains/workspace";
 import { workspaceFilesForItem, type GitTreeWorkspace } from "./workspaceFiles";
 import type { ProcessEventKind, ProcessFixture } from "./process-types";
 
 const colors = ["#8b5cf6", "#10b981", "#ec4899", "#3b82f6", "#f59e0b"];
-const statusLabels: Readonly<Record<string, string>> = {
-  idle: "Not started",
-  queued: "Queued",
-  preparing: "Preparing",
-  starting: "Starting",
-  pending: "Pending",
-  running: "Running",
-  waiting: "Waiting",
-  completed: "Completed",
-  failed: "Failed",
-  cancelled: "Cancelled",
-  interrupted: "Interrupted",
-};
+const statusLabelKeys = {
+  idle: "gittree.status.idle",
+  queued: "gittree.status.queued",
+  preparing: "gittree.status.preparing",
+  starting: "gittree.status.starting",
+  pending: "gittree.status.pending",
+  running: "gittree.status.running",
+  waiting: "gittree.status.waiting",
+  completed: "gittree.status.completed",
+  failed: "gittree.status.failed",
+  cancelled: "gittree.status.cancelled",
+  interrupted: "gittree.status.interrupted",
+} as const;
+type StatusLabelCode = keyof typeof statusLabelKeys;
+
+function translateStatusLabel(status: string): string | undefined {
+  if (!(status in statusLabelKeys)) return undefined;
+  return translateMessage(workspaceMessages, statusLabelKeys[status as StatusLabelCode]);
+}
 const kinds: Readonly<Record<string, ProcessEventKind>> = {
   user_message: "start",
   assistant_message: "artifact",
@@ -80,7 +88,7 @@ export function projectGitTree(
       item.startedAt && item.completedAt
         ? DateTime.toEpochMillis(item.completedAt) - DateTime.toEpochMillis(item.startedAt)
         : null;
-    const status = statusLabels[item.status] ?? item.status;
+    const status = translateStatusLabel(item.status) ?? item.status;
     const fallback = ((item.type === "dynamic_tool" && item.toolName) || item.type).replaceAll(
       "_",
       " ",
@@ -108,14 +116,22 @@ export function projectGitTree(
       label,
       summary:
         item.toolOutcome === "unknown_after_restart"
-          ? "Outcome unknown after restart. Verify the result before retrying."
-          : `${status} · ${duration !== null && duration >= 0 ? `${(duration / 1000).toFixed(1)} s` : "Unknown duration"}`,
+          ? translateMessage(workspaceMessages, "gittree.outcomeUnknownAfterRestart")
+          : `${status} · ${
+              duration !== null && duration >= 0
+                ? translateMessage(workspaceMessages, "gittree.durationSeconds", {
+                    seconds: (duration / 1000).toFixed(1),
+                  })
+                : translateMessage(workspaceMessages, "gittree.unknownDuration")
+            }`,
       running: item.status === "running",
       fail: item.status === "failed",
       unverified: item.status === "cancelled" || item.status === "interrupted",
       statusCode: item.status,
       ...(parentKey && unique.has(parentKey) ? { reference: parentKey } : {}),
-      evidenceTimestamp: item.startedAt ? DateTime.formatIso(item.startedAt) : "Time unavailable",
+      evidenceTimestamp: item.startedAt
+        ? DateTime.formatIso(item.startedAt)
+        : translateMessage(workspaceMessages, "gittree.timeUnavailable"),
       nativeNode: {
         id: itemKey(row.sourceThreadId, row.sourceItemId),
         parentId: parentKey && unique.has(parentKey) ? parentKey : null,
@@ -131,17 +147,25 @@ export function projectGitTree(
     timelineEnd: Math.max(1, events.length),
     actors: laneIds.map((id) => ({
       id,
-      name: id.endsWith(":main") ? title : `Agent ${id.split(":").at(-1)}`,
+      name: id.endsWith(":main")
+        ? title
+        : translateMessage(workspaceMessages, "gittree.agentName", {
+            id: id.split(":").at(-1) ?? "",
+          }),
       icon: "agent",
     })),
     icons: {},
     lanes: laneIds.map((id) => ({
       id,
-      name: id.endsWith(":main") ? title : `Agent ${id.split(":").at(-1)}`,
+      name: id.endsWith(":main")
+        ? title
+        : translateMessage(workspaceMessages, "gittree.agentName", {
+            id: id.split(":").at(-1) ?? "",
+          }),
       color: laneColor(id),
       relay: [id],
       statusLabel:
-        statusLabels[
+        translateStatusLabel(
           (id.endsWith(":main")
             ? mainStatus
             : nodes.find((node) => id.endsWith(`:${node.id}`))?.status) ??
@@ -151,8 +175,8 @@ export function projectGitTree(
               )
               .at(-1)?.statusCode ??
             events.filter((event) => event.lane === id).at(-1)?.statusCode ??
-            "idle"
-        ] ?? "Unknown",
+            "idle",
+        ) ?? translateMessage(workspaceMessages, "gittree.status.unknown"),
     })),
     events,
   };

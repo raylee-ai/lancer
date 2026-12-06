@@ -16,13 +16,10 @@ import { deviceEnvironment, deviceHostProbeAtom, NO_DEVICE_PROBE_ATOM } from "~/
 import { useAtomCommand } from "~/state/use-atom-command";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { cn } from "~/lib/utils";
+import { translateMessage, useDomainI18n } from "~/i18n";
+import { p2DevicePreviewMessages } from "~/i18n/domains/p2_device_preview";
 
 const platformName = (platform: DevicePlatform) => (platform === "ios" ? "iOS" : "Android");
-
-const deviceHubDescription =
-  "Enable this environment to open simulators and emulators, whether they run here or on a remote device host.";
-const agentDeviceDescription =
-  "Allow new agent sessions in this environment to start and control local and remote devices, with required tools set up automatically.";
 
 /** Platforms whose latest listing on a ready host may be missing devices. */
 export const incompleteListings = (
@@ -91,7 +88,7 @@ export function platformSetupStatus(state: DeviceServiceState, platform: DeviceP
   if (platform === "android" && !hasDevices && isAndroidDiscoveryUncertain(state)) {
     return {
       ready: false,
-      message: "The Android device list may be incomplete. Check the device host and try again.",
+      message: translateMessage(p2DevicePreviewMessages, "deviceSetup.androidListIncomplete"),
     };
   }
   const availabilities = state.hosts.flatMap((host) =>
@@ -105,7 +102,11 @@ export function platformSetupStatus(state: DeviceServiceState, platform: DeviceP
   if (supportingHosts.length === 0) {
     return {
       ready: false,
-      message: availabilities[0]?.reason ?? `${platformName(platform)} support was not detected.`,
+      message:
+        availabilities[0]?.reason ??
+        translateMessage(p2DevicePreviewMessages, "deviceSetup.supportNotDetected", {
+          platform: platformName(platform),
+        }),
     };
   }
   const readyHosts = supportingHosts.filter(
@@ -121,29 +122,44 @@ export function platformSetupStatus(state: DeviceServiceState, platform: DeviceP
     ) {
       return {
         ready: false,
-        message: `No ${platformName(platform)} devices were listed because device discovery reported a problem.`,
+        message: translateMessage(
+          p2DevicePreviewMessages,
+          "deviceSetup.noDevicesDiscoveryProblem",
+          { platform: platformName(platform) },
+        ),
       };
     }
     return {
       ready: false,
-      message:
-        platform === "ios"
-          ? "Xcode is installed, but no iOS Simulator is available. Install a runtime in Xcode Settings → Components."
-          : "The Android SDK is installed, but no virtual device exists. Create one in Android Studio → Device Manager.",
+      message: translateMessage(
+        p2DevicePreviewMessages,
+        platform === "ios" ? "deviceSetup.iosNoRuntime" : "deviceSetup.androidNoAvd",
+      ),
     };
   }
   const remoteHost = supportingHosts.every((host) => host.kind !== "local")
     ? supportingHosts[0]
     : undefined;
-  const location = remoteHost ? ` on ${remoteHost.label}` : "";
   return {
     ready: true,
     message:
       remoteHost?.kind === "eas"
-        ? `${remoteHost.label} starts ${platform === "ios" ? "iOS Simulators" : "Android emulators"} in the cloud with EAS Simulator.`
+        ? translateMessage(
+            p2DevicePreviewMessages,
+            platform === "ios" ? "deviceSetup.easIosAvailable" : "deviceSetup.easAndroidAvailable",
+            { hostLabel: remoteHost.label },
+          )
         : platform === "ios"
-          ? `Xcode and iOS Simulator are available${location}.`
-          : `The Android SDK and Emulator are available${location}.`,
+          ? remoteHost
+            ? translateMessage(p2DevicePreviewMessages, "deviceSetup.iosAvailableRemote", {
+                hostLabel: remoteHost.label,
+              })
+            : translateMessage(p2DevicePreviewMessages, "deviceSetup.iosAvailableLocal")
+          : remoteHost
+            ? translateMessage(p2DevicePreviewMessages, "deviceSetup.androidAvailableRemote", {
+                hostLabel: remoteHost.label,
+              })
+            : translateMessage(p2DevicePreviewMessages, "deviceSetup.androidAvailableLocal"),
   };
 }
 
@@ -152,6 +168,7 @@ export function DeviceSetup(props: {
   readonly state: DeviceServiceState;
   readonly onComplete?: () => void;
 }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   const canConfigure = useEnvironmentScope(props.environmentId, AuthSettingsWriteScope);
   const configure = useAtomCommand(deviceEnvironment.configure);
   const list = useAtomCommand(deviceEnvironment.list, { reportFailure: false });
@@ -178,12 +195,13 @@ export function DeviceSetup(props: {
 
   return (
     <>
-      <WizardHeader
-        title="Set up devices"
-        description="Review what runs on this environment before using simulators and emulators."
-      >
+      <WizardHeader title={t("deviceSetup.title")} description={t("deviceSetup.description")}>
         <WizardSteps
-          steps={["Device hub", "Simulators", "Agent access"]}
+          steps={[
+            t("deviceSetup.stepHub"),
+            t("deviceSetup.stepSimulators"),
+            t("deviceSetup.stepAgentAccess"),
+          ]}
           currentStep={step}
           onStepChange={setStep}
           isStepDisabled={(requested) => busy || pending !== null || requested > step}
@@ -194,13 +212,13 @@ export function DeviceSetup(props: {
         <DeviceHostUpdates state={props.state} environmentId={props.environmentId} />
         {step === 0 ? (
           <section className="space-y-3 text-sm">
-            <h3 className="font-medium">Enable the device hub</h3>
+            <h3 className="font-medium">{t("deviceSetup.enableHubHeading")}</h3>
             <div className="flex items-start justify-between gap-4">
-              <p className="text-muted-foreground">{deviceHubDescription}</p>
+              <p className="text-muted-foreground">{t("deviceSetup.hubDescription")}</p>
               <Switch
                 checked={enabled}
                 disabled={!canConfigure || busy || pending !== null}
-                aria-label="Enable device hub"
+                aria-label={t("deviceSetup.enableHubAria")}
                 onCheckedChange={(checked) =>
                   void update("hub", {
                     enabled: Boolean(checked),
@@ -218,7 +236,7 @@ export function DeviceSetup(props: {
 
         {step === 1 || (step === 0 && enabled && localPlatformsUnavailable) ? (
           <section className={cn("space-y-3 text-sm", step === 0 && "mt-4")}>
-            <h3 className="font-medium">Check simulator support</h3>
+            <h3 className="font-medium">{t("deviceSetup.checkSimulatorHeading")}</h3>
             <DevicePlatformSetup
               state={props.state}
               checking={pending === "check"}
@@ -235,22 +253,20 @@ export function DeviceSetup(props: {
 
         {step === 2 ? (
           <section className="space-y-3 text-sm">
-            <h3 className="font-medium">Allow agent control</h3>
+            <h3 className="font-medium">{t("deviceSetup.allowAgentHeading")}</h3>
             <div className="flex items-start justify-between gap-4">
-              <p className="text-muted-foreground">{agentDeviceDescription}</p>
+              <p className="text-muted-foreground">{t("deviceSetup.agentDescription")}</p>
               <Switch
                 checked={props.state.agentAccessEnabled}
                 disabled={!canConfigure || !enabled || busy || pending !== null}
-                aria-label="Allow agents to control devices"
+                aria-label={t("deviceSetup.allowAgentAria")}
                 onCheckedChange={(checked) =>
                   void update("agent", { agentAccessEnabled: Boolean(checked) })
                 }
               />
             </div>
             <AgentDeviceSetupStatus state={props.state} pending={pending === "agent"} />
-            <p className="text-xs text-muted-foreground">
-              Leave this off to keep manual device controls without giving agents access.
-            </p>
+            <p className="text-xs text-muted-foreground">{t("deviceSetup.agentAccessHint")}</p>
           </section>
         ) : null}
         {props.state.hostStatus === "failed" && props.state.hostStatusDetail ? (
@@ -262,26 +278,26 @@ export function DeviceSetup(props: {
 
       <WizardFooter>
         {step === 0 ? (
-          <DialogClose render={<Button variant="outline" />}>Cancel</DialogClose>
+          <DialogClose render={<Button variant="outline" />}>{t("deviceSetup.cancel")}</DialogClose>
         ) : (
           <Button
             variant="outline"
             disabled={busy || pending !== null}
             onClick={() => setStep(step - 1)}
           >
-            Back
+            {t("deviceSetup.back")}
           </Button>
         )}
         {step < 2 ? (
           <Button disabled={!ready || pending !== null} onClick={() => setStep(step + 1)}>
-            Continue
+            {t("deviceSetup.continue")}
           </Button>
         ) : (
           <Button
             disabled={!canConfigure || !ready || pending !== null}
             onClick={() => void update("complete", { onboardingCompleted: true })}
           >
-            {pending === "complete" ? "Saving…" : "Done"}
+            {t(pending === "complete" ? "deviceSetup.saving" : "deviceSetup.done")}
           </Button>
         )}
       </WizardFooter>
@@ -298,23 +314,18 @@ export function DeviceHubSetupStatus({
   readonly pending: boolean;
   readonly compact?: boolean;
 }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   if (!pending && !deviceHubReadiness(state).ready) return null;
   return (
     <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
       {pending ? <Spinner size="xs" /> : <Check className="size-3 text-success" />}
       {pending
         ? state.hostStatus === "installing"
-          ? compact
-            ? "Installing…"
-            : "Installing device hub…"
+          ? t(compact ? "deviceSetup.installingCompact" : "deviceSetup.installingHub")
           : state.hostStatus === "starting"
-            ? compact
-              ? "Starting…"
-              : "Starting device hub…"
-            : compact
-              ? "Updating…"
-              : "Updating device hub…"
-        : "Device hub is ready."}
+            ? t(compact ? "deviceSetup.startingCompact" : "deviceSetup.startingHub")
+            : t(compact ? "deviceSetup.updatingCompact" : "deviceSetup.updatingHub")
+        : t("deviceSetup.hubReady")}
     </p>
   );
 }
@@ -325,17 +336,16 @@ function DevicePlatformSetup(props: {
   readonly disabled: boolean;
   readonly onCheck: () => void;
 }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   return (
     <div className="space-y-3">
       <PlatformStatus platform="iOS" status={platformSetupStatus(props.state, "ios")} />
       <PlatformStatus platform="Android" status={platformSetupStatus(props.state, "android")} />
       <DeviceHostDiagnostics hosts={props.state.hosts} hostStatuses={props.state.hostStatuses} />
-      <p className="text-xs text-muted-foreground">
-        You can use either platform. Fixing a missing platform does not block the other one.
-      </p>
+      <p className="text-xs text-muted-foreground">{t("deviceSetup.eitherPlatformHint")}</p>
       <Button size="compact" variant="outline" disabled={props.disabled} onClick={props.onCheck}>
         {props.checking ? <Spinner size="xs" /> : null}
-        {props.checking ? "Checking…" : "Check again"}
+        {t(props.checking ? "deviceSetup.checking" : "deviceSetup.checkAgain")}
       </Button>
     </div>
   );
@@ -346,19 +356,14 @@ export function AgentDeviceSetupStatus(props: {
   readonly pending: boolean;
   readonly compact?: boolean;
 }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   if (props.pending) {
     const label =
       props.state.hostStatus === "installing"
-        ? props.compact
-          ? "Installing…"
-          : "Installing agent tools…"
+        ? t(props.compact ? "deviceSetup.installingCompact" : "deviceSetup.installingAgentTools")
         : props.state.hostStatus === "starting"
-          ? props.compact
-            ? "Starting…"
-            : "Starting agent tools…"
-          : props.compact
-            ? "Updating…"
-            : "Updating agent access…";
+          ? t(props.compact ? "deviceSetup.startingCompact" : "deviceSetup.startingAgentTools")
+          : t(props.compact ? "deviceSetup.updatingCompact" : "deviceSetup.updatingAgentAccess");
     return (
       <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
         <Spinner size="xs" />
@@ -374,7 +379,7 @@ export function AgentDeviceSetupStatus(props: {
     return (
       <p role="status" className="flex items-center gap-2 text-xs text-muted-foreground">
         <Check className="size-3 text-success" />
-        Agent tools are ready.
+        {t("deviceSetup.agentToolsReady")}
       </p>
     );
   }
@@ -386,6 +391,7 @@ function PlatformStatus(props: {
   readonly status: { readonly ready: boolean; readonly message: string };
   readonly compact?: boolean;
 }) {
+  const { t } = useDomainI18n(p2DevicePreviewMessages);
   return (
     <div
       className={cn("flex gap-2", !props.compact && "rounded-md border border-border/60 px-3 py-2")}
@@ -400,7 +406,9 @@ function PlatformStatus(props: {
       <div className={cn(props.compact && props.status.ready && "flex items-center gap-2")}>
         <p className="font-medium">{props.platform}</p>
         <p className="text-xs text-muted-foreground">
-          {props.compact && props.status.ready ? "Ready" : props.status.message}
+          {props.compact && props.status.ready
+            ? t("deviceSetup.platformReady")
+            : props.status.message}
         </p>
       </div>
     </div>

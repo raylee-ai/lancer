@@ -1,9 +1,7 @@
-import {
-  FULL_ACCESS_OVERRIDE_QUESTION,
-  fullAccessOverrideExplanation,
-} from "@lancer/client-runtime/state/thread-requests";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";
+import { useDomainI18n } from "~/i18n";
+import { timelineMessages } from "~/i18n/domains/timeline";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -13,22 +11,38 @@ import { TimelineRowCtx } from "./timelineRowContext";
 import { WorkLogRow } from "./WorkLog";
 
 const APPROVAL_PRESENTATION = {
-  command: { icon: "terminal", label: "Command approval", detailLabel: "Command" },
-  "file-change": { icon: "square-pen", label: "File change approval", detailLabel: "File change" },
-  "file-read": { icon: "eye", label: "File read approval", detailLabel: "File to read" },
+  command: {
+    icon: "terminal",
+    labelKey: "approval.kind.command.label",
+    detailLabelKey: "approval.kind.command.detailLabel",
+  },
+  "file-change": {
+    icon: "square-pen",
+    labelKey: "approval.kind.fileChange.label",
+    detailLabelKey: "approval.kind.fileChange.detailLabel",
+  },
+  "file-read": {
+    icon: "eye",
+    labelKey: "approval.kind.fileRead.label",
+    detailLabelKey: "approval.kind.fileRead.detailLabel",
+  },
   permission: {
     icon: "wrench",
-    label: "App permission approval",
-    detailLabel: "Permission request",
+    labelKey: "approval.kind.permission.label",
+    detailLabelKey: "approval.kind.permission.detailLabel",
   },
   "mcp-elicitation": {
     icon: "hammer",
-    label: "App access approval",
-    detailLabel: "App access request",
+    labelKey: "approval.kind.mcpElicitation.label",
+    detailLabelKey: "approval.kind.mcpElicitation.detailLabel",
   },
-} satisfies Record<
+} as const satisfies Record<
   PendingApproval["requestKind"],
-  { icon: WorkEntryIconName; label: string; detailLabel: string }
+  {
+    icon: WorkEntryIconName;
+    labelKey: keyof typeof timelineMessages;
+    detailLabelKey: keyof typeof timelineMessages;
+  }
 >;
 
 export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalRow({
@@ -36,13 +50,17 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
 }: {
   approval: PendingApproval;
 }) {
+  const { t } = useDomainI18n(timelineMessages);
   const { respondingRequestIds, canOperateThread, onRespondToApproval } = use(TimelineRowCtx);
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
+  const presentationLabel = t(presentation.labelKey);
+  const presentationDetailLabel = t(presentation.detailLabelKey);
   const canRespond = approval.responseCapability === "live";
+  const fullAccessOverrideQuestion = t("approval.fullAccessOverride.question");
   return (
     <WorkLogRow
       role="group"
-      aria-label={presentation.label}
+      aria-label={presentationLabel}
       data-v2-item-type="approval_request"
       wrapLabel
       icon={
@@ -55,12 +73,12 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
       }
       label={
         <code
-          aria-label={presentation.detailLabel}
+          aria-label={presentationDetailLabel}
           className="block max-h-40 min-w-0 overflow-auto whitespace-pre-wrap font-mono text-xs leading-5 text-foreground select-text! wrap-anywhere [scrollbar-width:thin] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
           data-approval-detail="complete"
           tabIndex={0}
         >
-          {approval.detail || presentation.label}
+          {approval.detail || presentationLabel}
         </code>
       }
     >
@@ -76,7 +94,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
             <>
               <span className="inline-flex items-center gap-1 text-warning">
                 <ShieldIcon aria-hidden className="size-3 shrink-0" />
-                Waiting for approval
+                {t("approval.waiting")}
               </span>
               {onRespondToApproval ? (
                 <>
@@ -96,22 +114,24 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
               ) : null}
             </>
           ) : (
-            <span className="text-warning">
-              Provider process is gone. Interrupt or restart the run to respond.
-            </span>
+            <span className="text-warning">{t("approval.runProcessGone")}</span>
           )}
           {approval.fullAccessOverride ? (
             <Popover>
               <PopoverTrigger openOnHover render={<InlineButton tone="muted" />}>
-                {FULL_ACCESS_OVERRIDE_QUESTION}
+                {fullAccessOverrideQuestion}
               </PopoverTrigger>
               <PopoverPopup
-                aria-label={FULL_ACCESS_OVERRIDE_QUESTION}
+                aria-label={fullAccessOverrideQuestion}
                 tooltipStyle
                 side="top"
                 className="max-w-[min(22rem,calc(100vw-2rem))] whitespace-normal"
               >
-                {fullAccessOverrideExplanation(approval.fullAccessOverride)}
+                {t(
+                  approval.fullAccessOverride === "ask_rule"
+                    ? "approval.fullAccessOverride.askRule"
+                    : "approval.fullAccessOverride.safetyCheck",
+                )}
               </PopoverPopup>
             </Popover>
           ) : null}

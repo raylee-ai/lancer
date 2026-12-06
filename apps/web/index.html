@@ -12,6 +12,20 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <script>
       (() => {
+        try {
+          const storedLocale = window.localStorage.getItem("lancer:ui-locale:v1");
+          if (storedLocale === "en" || storedLocale === "zh-CN") {
+            document.documentElement.lang = storedLocale;
+          } else {
+            const primaryLang =
+              (Array.isArray(navigator.languages) && navigator.languages.find(Boolean)) ||
+              navigator.language ||
+              "";
+            if (/^zh(?:$|[-_])/i.test(primaryLang.trim())) {
+              document.documentElement.lang = "zh-CN";
+            }
+          }
+        } catch {}
         const LIGHT_BACKGROUND = "#ffffff";
         const DARK_BACKGROUND = "#000000";
         const CUSTOM_THEMES_STORAGE_KEY = "t3code:themes:v1";

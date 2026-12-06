@@ -9,6 +9,8 @@ import type { ThreadPanelPresentation } from "../../rightPanelLayout";
 import { PopoverCreateHandle, PopoverTrigger } from "../ui/popover";
 import { Toggle } from "../ui/toggle";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { useDomainI18n } from "~/i18n";
+import { p2ChatExt3Messages } from "~/i18n/domains/p2_chat_ext_3";
 
 export interface PanelLayoutControlsProps {
   showThreadPanelControl?: boolean;
@@ -44,17 +46,20 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
   rightPanelAvailable,
   rightPanelOpen,
   rightPanelShortcutLabel,
-  rightPanelUnavailableLabel = "Right panel is unavailable",
+  rightPanelUnavailableLabel,
   onToggleTerminal,
   onToggleThreadPanel,
   onToggleRightPanel,
 }: PanelLayoutControlsProps) {
+  const { t } = useDomainI18n(p2ChatExt3Messages);
+  const resolvedRightPanelUnavailableLabel =
+    rightPanelUnavailableLabel ?? t("panelLayout.rightPanelUnavailable");
   const threadPanelToggle = (
     <Toggle
       className="relative shrink-0 [-webkit-app-region:no-drag]"
       pressed={threadPanelOpen}
       onPressedChange={threadPanelPresentation === "popover" ? undefined : onToggleThreadPanel}
-      aria-label="Toggle thread details panel"
+      aria-label={t("panelLayout.toggleThreadDetailsAria")}
       variant="ghost"
       size="sm"
     >
@@ -71,8 +76,11 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
         )}
       </TooltipTrigger>
       <TooltipPopup side="bottom">
-        Toggle thread details
-        {threadPanelShortcutLabel ? ` (${threadPanelShortcutLabel})` : ""}
+        {threadPanelShortcutLabel
+          ? t("panelLayout.toggleThreadDetailsWithShortcut", {
+              shortcut: threadPanelShortcutLabel,
+            })
+          : t("panelLayout.toggleThreadDetails")}
       </TooltipPopup>
     </Tooltip>
   );
@@ -90,7 +98,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
               className="shrink-0 [-webkit-app-region:no-drag]"
               pressed={terminalOpen}
               onPressedChange={onToggleTerminal}
-              aria-label="Toggle terminal drawer"
+              aria-label={t("panelLayout.toggleTerminalAria")}
               variant="ghost"
               size="sm"
               disabled={!terminalAvailable}
@@ -100,8 +108,10 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           </TooltipTrigger>
           <TooltipPopup side="bottom">
             {terminalAvailable
-              ? `Toggle terminal drawer${terminalShortcutLabel ? ` (${terminalShortcutLabel})` : ""}`
-              : "Terminal drawer is unavailable"}
+              ? terminalShortcutLabel
+                ? t("panelLayout.toggleTerminalWithShortcut", { shortcut: terminalShortcutLabel })
+                : t("panelLayout.toggleTerminalAria")
+              : t("panelLayout.terminalUnavailable")}
           </TooltipPopup>
         </Tooltip>
       ) : null}
@@ -112,7 +122,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
               className="shrink-0 [-webkit-app-region:no-drag]"
               pressed={rightPanelOpen}
               onPressedChange={onToggleRightPanel}
-              aria-label="Toggle right panel"
+              aria-label={t("panelLayout.toggleRightPanelAria")}
               data-right-panel-toggle
               variant="ghost"
               size="sm"
@@ -123,8 +133,12 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           </TooltipTrigger>
           <TooltipPopup side="bottom">
             {rightPanelAvailable
-              ? `Toggle right panel${rightPanelShortcutLabel ? ` (${rightPanelShortcutLabel})` : ""}`
-              : rightPanelUnavailableLabel}
+              ? rightPanelShortcutLabel
+                ? t("panelLayout.toggleRightPanelWithShortcut", {
+                    shortcut: rightPanelShortcutLabel,
+                  })
+                : t("panelLayout.toggleRightPanelAria")
+              : resolvedRightPanelUnavailableLabel}
           </TooltipPopup>
         </Tooltip>
       ) : null}
@@ -139,7 +153,8 @@ export const RightPanelMaximizeControl = memo(function RightPanelMaximizeControl
   maximized: boolean;
   onToggle: () => void;
 }) {
-  const label = maximized ? "Restore panel size" : "Maximize panel";
+  const { t } = useDomainI18n(p2ChatExt3Messages);
+  const label = maximized ? t("panelLayout.restorePanelSize") : t("panelLayout.maximizePanel");
   return (
     <Tooltip>
       <TooltipTrigger

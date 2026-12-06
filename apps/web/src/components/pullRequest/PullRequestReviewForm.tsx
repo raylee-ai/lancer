@@ -4,6 +4,8 @@ import type { EnvironmentId, PullRequestRef, PullRequestReviewVerdict } from "@l
 import { CheckIcon, MessageSquareIcon, XCircleIcon } from "lucide-react";
 import { useEffect, useState, type ReactNode, type RefObject } from "react";
 
+import { useDomainI18n } from "~/i18n";
+import { p2Pr2Messages } from "~/i18n/domains/p2_pr_2";
 import { TextFieldSpeechControls, useTextFieldSpeech } from "~/speech/useTextFieldSpeech";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { squashAtomCommandFailure } from "@lancer/client-runtime/state/runtime";
@@ -25,26 +27,26 @@ import {
 
 const VERDICTS: ReadonlyArray<{
   readonly value: PullRequestReviewVerdict;
-  readonly label: string;
-  readonly sent: (term: string) => string;
+  readonly labelKey: keyof typeof p2Pr2Messages;
+  readonly sentKey: keyof typeof p2Pr2Messages;
   readonly icon: ReactNode;
 }> = [
   {
     value: "comment",
-    label: "Comment",
-    sent: () => "Review submitted",
+    labelKey: "reviewForm.verdict.comment",
+    sentKey: "reviewForm.verdict.commentSent",
     icon: <MessageSquareIcon className="size-3" />,
   },
   {
     value: "approve",
-    label: "Approve",
-    sent: (term) => `${capitalizeTerm(term)} approved`,
+    labelKey: "reviewForm.verdict.approve",
+    sentKey: "reviewForm.verdict.approveSent",
     icon: <CheckIcon className="size-3" />,
   },
   {
     value: "request-changes",
-    label: "Request changes",
-    sent: () => "Changes requested",
+    labelKey: "reviewForm.verdict.requestChanges",
+    sentKey: "reviewForm.verdict.requestChangesSent",
     icon: <XCircleIcon className="size-3" />,
   },
 ];
@@ -76,6 +78,7 @@ export function PullRequestReviewForm({
   onPendingChange: (pending: boolean) => void;
   onSubmitted: () => void;
 }) {
+  const { t } = useDomainI18n(p2Pr2Messages);
   const [requestedVerdict, setRequestedVerdict] = useState<PullRequestReviewVerdict>("comment");
   const comments = usePendingReviewComments(reference);
   const reviewKey = pullRequestReviewKey(reference);
@@ -123,10 +126,10 @@ export function PullRequestReviewForm({
     if (result._tag === "Failure") {
       toastManager.add({
         type: "error",
-        title: "The review could not be submitted",
+        title: t("reviewForm.submitFailed"),
         description: readableFailure(
           squashAtomCommandFailure(result),
-          "The host refused the review. Your draft is still here to try again.",
+          t("reviewForm.submitFailedFallback"),
         ),
       });
       return;
@@ -137,7 +140,13 @@ export function PullRequestReviewForm({
       submittedComments.map((comment) => comment.id),
     );
     clearSummary(reviewKey, submittedBody);
-    toastManager.add({ type: "success", title: verdict.sent(term) });
+    toastManager.add({
+      type: "success",
+      title:
+        verdict.value === "approve"
+          ? t(verdict.sentKey, { term: capitalizeTerm(term) })
+          : t(verdict.sentKey),
+    });
     onSubmitted();
   };
 
@@ -148,10 +157,10 @@ export function PullRequestReviewForm({
       : verdict === "approve" || summary.trim().length > 0 || commentCount > 0;
   const placeholder =
     selectedVerdict === undefined || canSubmit(selectedVerdict.value, "", comments.length)
-      ? "Summarize your review (optional)"
+      ? t("reviewForm.placeholderOptional")
       : selectedVerdict.value === "request-changes" && requestChangesSummaryRequired
-        ? "Summarize your review (required to request changes)"
-        : "Summarize your review or add line comments";
+        ? t("reviewForm.placeholderRequiredForChanges")
+        : t("reviewForm.placeholderDefault");
 
   return (
     <>
@@ -162,7 +171,7 @@ export function PullRequestReviewForm({
         readOnly={speech.freezesEditor}
         value={body}
         placeholder={placeholder}
-        aria-label="Review summary"
+        aria-label={t("reviewForm.summaryAriaLabel")}
         onValueChange={(next) => setSummary(reviewKey, next)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing || event.keyCode === 229 || event.repeat) return;
@@ -188,10 +197,14 @@ export function PullRequestReviewForm({
               if (value !== null) setRequestedVerdict(value);
             }}
           >
-            <SelectTrigger size="xs" className="w-auto min-w-0" aria-label="Review verdict">
+            <SelectTrigger
+              size="xs"
+              className="w-auto min-w-0"
+              aria-label={t("reviewForm.verdictAriaLabel")}
+            >
               <span className="flex items-center gap-1.5">
                 {selectedVerdict?.icon}
-                {selectedVerdict?.label}
+                {selectedVerdict ? t(selectedVerdict.labelKey) : null}
               </span>
             </SelectTrigger>
             <SelectPopup side="top" alignItemWithTrigger={false}>
@@ -199,7 +212,7 @@ export function PullRequestReviewForm({
                 <SelectItem key={verdict.value} value={verdict.value}>
                   <span className="flex items-center gap-1.5">
                     {verdict.icon}
-                    {verdict.label}
+                    {t(verdict.labelKey)}
                   </span>
                 </SelectItem>
               ))}
@@ -219,7 +232,7 @@ export function PullRequestReviewForm({
               speech.submitAfterDictation((text) => void submit(selectedVerdict, text));
           }}
         >
-          {pending ? "Submitting..." : "Submit review"}
+          {pending ? t("reviewForm.submitting") : t("reviewForm.submitReview")}
         </Button>
       </div>
     </>

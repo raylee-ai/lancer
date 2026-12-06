@@ -7,6 +7,8 @@ import { type ReactNode, useState } from "react";
 import { APP_DISPLAY_NAME, LANCER_PROJECT_URL } from "~/branding";
 import { hasCloudPublicConfig } from "~/cloud/publicConfig";
 import { isElectron } from "../env";
+import { useDomainI18n } from "../i18n";
+import { onboardingMessages } from "../i18n/domains/onboarding";
 import { isLocalEnvironmentDisabled } from "../localEnvironment";
 import { useRelayEnvironmentDiscovery } from "../state/environments";
 import { InstallLancerCommands } from "./InstallLancerCommands";
@@ -19,6 +21,7 @@ import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
 /** Home screen for the hosted app before any computer is added. */
 export function HostedEmptyState() {
+  const { t } = useDomainI18n(onboardingMessages);
   const cloudEnabled = hasCloudPublicConfig();
   const localEnvironmentOff = isLocalEnvironmentDisabled();
 
@@ -36,20 +39,22 @@ export function HostedEmptyState() {
         <Empty className="flex-1">
           <EmptyHeader>
             <EmptyTitle>
-              {localEnvironmentOff ? "This computer is off" : "No computer connected"}
+              {localEnvironmentOff
+                ? t("hostedEmpty.localOffTitle")
+                : t("hostedEmpty.noComputerTitle")}
             </EmptyTitle>
             <EmptyDescription>
               {localEnvironmentOff
-                ? "Turn it back on, or connect a different computer."
+                ? t("hostedEmpty.localOffDescription")
                 : cloudEnabled
-                  ? "Your agents run on your computer."
-                  : "Your agents run on your computer. Start Lancer there first."}
+                  ? t("hostedEmpty.cloudDescription")
+                  : t("hostedEmpty.pairingDescription")}
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             {localEnvironmentOff ? (
               <Button render={<Link to="/settings/connections" />} size="sm">
-                Open Environments
+                {t("hostedEmpty.openEnvironments")}
               </Button>
             ) : (
               <ol className="w-full space-y-4 text-left">
@@ -64,6 +69,7 @@ export function HostedEmptyState() {
 }
 
 function T3ConnectSteps() {
+  const { t } = useDomainI18n(onboardingMessages);
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const { openAuthPrompt } = useT3ConnectAuthPrompt();
   // Adding the first computer unmounts this screen. Wait for all health checks
@@ -79,11 +85,11 @@ function T3ConnectSteps() {
         {isSignedIn ? (
           <p className="flex items-center gap-1.5 text-muted-foreground">
             <CheckIcon className="size-4" />
-            Signed in
+            {t("hostedEmpty.signedIn")}
           </p>
         ) : (
           <Button size="sm" disabled={!isLoaded} onClick={openAuthPrompt}>
-            Sign in
+            {t("action.signIn")}
           </Button>
         )}
       </SetupStep>
@@ -106,7 +112,11 @@ function T3ConnectSteps() {
                     return next;
                   }),
               }}
-              empty={<p className="text-xs text-muted-foreground">Waiting for your computer…</p>}
+              empty={
+                <p className="text-xs text-muted-foreground">
+                  {t("hostedEmpty.waitingForComputer")}
+                </p>
+              }
             />
           </div>
         ) : null}
@@ -116,6 +126,7 @@ function T3ConnectSteps() {
 }
 
 function PairingSteps() {
+  const { t } = useDomainI18n(onboardingMessages);
   return (
     <>
       <SetupStep number={1}>
@@ -123,7 +134,7 @@ function PairingSteps() {
       </SetupStep>
       <SetupStep number={2}>
         <Button render={<Link to="/settings/connections" />} size="sm">
-          Add pairing link
+          {t("hostedEmpty.addPairingLink")}
         </Button>
       </SetupStep>
     </>
@@ -146,9 +157,10 @@ function SetupStep({
 }
 
 function RunOnComputer({ command }: { readonly command: string }) {
+  const { t } = useDomainI18n(onboardingMessages);
   return (
     <>
-      <p>Run on your computer:</p>
+      <p>{t("hostedEmpty.runOnComputer")}</p>
       <InstallLancerCommands command={command} className="mt-2" />
       <a
         className="mt-2 inline-block text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
@@ -156,7 +168,7 @@ function RunOnComputer({ command }: { readonly command: string }) {
         target="_blank"
         rel="noreferrer noopener"
       >
-        Lancer project on GitHub
+        {t("hostedEmpty.githubLink")}
       </a>
     </>
   );

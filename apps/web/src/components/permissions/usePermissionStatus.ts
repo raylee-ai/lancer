@@ -1,10 +1,11 @@
 import { useState, useSyncExternalStore } from "react";
 
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { translateMessage, useDomainI18n } from "~/i18n";
+import { timelineMessages } from "~/i18n/domains/timeline";
 import { getDocumentActivity, subscribeDocumentActivity } from "~/lib/documentActivity";
 
 const POLL_INTERVAL_MS = 1500;
-const CHECK_FAILED_MESSAGE = "Could not check permissions. We'll try again automatically.";
 
 interface PermissionSnapshot<Id extends string> {
   readonly status: Record<Id, boolean>;
@@ -37,7 +38,10 @@ export function createPermissionPoller<Id extends string>(
         try {
           publish({ status: await check(), error: null });
         } catch {
-          publish({ status: snapshot.status, error: CHECK_FAILED_MESSAGE });
+          publish({
+            status: snapshot.status,
+            error: translateMessage(timelineMessages, "permissions.checkFailed"),
+          });
         }
         checking = false;
       };
@@ -70,6 +74,7 @@ export function usePermissionStatus<Id extends string>(
   initialStatus: Record<Id, boolean>,
   enabled = true,
 ) {
+  const { t } = useDomainI18n(timelineMessages);
   const checkLatest = useStableCallback(check);
   const [poller] = useState(() => createPermissionPoller(checkLatest, initialStatus));
   const { status, error } = useSyncExternalStore(
@@ -78,7 +83,7 @@ export function usePermissionStatus<Id extends string>(
   );
   return {
     status,
-    error,
+    error: error !== null ? t("permissions.checkFailed") : null,
     isReady: (required: readonly Id[]) => error === null && required.every((id) => status[id]),
   };
 }

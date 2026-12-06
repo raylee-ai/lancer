@@ -141,6 +141,8 @@ import { useThreadFindPositionReader } from "./useThreadFindPositionReader";
 import { ThreadActivityAnnouncer } from "./ThreadActivityAnnouncer";
 import { useStableHandoffRuns, useIncrementalTimelineRows, useStableRows } from "./useTimelineRows";
 import { useClientSettings } from "../../hooks/useSettings";
+import { translateServerText, useDomainI18n } from "~/i18n";
+import { timelineMessages } from "~/i18n/domains/timeline";
 
 function timelineListStateFor(identity: string): {
   readonly identity: string;
@@ -414,6 +416,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   topFadeEnabled = false,
   historyControls,
 }: MessagesTimelineProps) {
+  const { t } = useDomainI18n(timelineMessages);
   const listIdentityKey = displayThreadKey ?? routeThreadKey;
   // Snapshot restore positions on identity changes; ongoing scroll writes must not move them.
   // Find open at the opening is part of the snapshot: opening find later
@@ -1177,16 +1180,19 @@ const ConversationTimeline = memo(function ConversationTimeline({
       <div className="messages-timeline-row-frame">
         <div className="chat-content-lane pt-1 sm:pt-2">
           <TimelineSystemDivider
-            label={parentThreadLink.sideChat ? "Context from" : "Subagent of"}
+            label={parentThreadLink.sideChat ? t("timeline.contextFrom") : t("timeline.subagentOf")}
             detail={
               parentThreadLink.environmentLabel === undefined
                 ? parentThreadLink.title
-                : `${parentThreadLink.title} on ${parentThreadLink.environmentLabel}`
+                : t("timeline.parentThreadOnEnvironment", {
+                    title: parentThreadLink.title,
+                    environment: parentThreadLink.environmentLabel,
+                  })
             }
             icon={parentThreadLink.sideChat ? MessagesSquareIcon : BotIcon}
             {...(parentThreadLink.open === undefined
               ? {}
-              : { actionLabel: "Open parent thread", onAction: parentThreadLink.open })}
+              : { actionLabel: t("timeline.openParentThread"), onAction: parentThreadLink.open })}
           />
         </div>
       </div>
@@ -1368,7 +1374,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           className="flex h-full items-center justify-center ps-(--chat-lane-inset-start) pe-(--chat-lane-inset-end)"
           style={{ paddingBottom: emptyPlaceholderInset }}
         >
-          <p className="text-sm text-muted-foreground">Send a message to start the conversation.</p>
+          <p className="text-sm text-muted-foreground">{t("timeline.emptyPlaceholder")}</p>
         </div>
       </>
     );
@@ -1461,6 +1467,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
 });
 
 function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
+  const { t, locale } = useDomainI18n(timelineMessages);
   if (!props.hasMoreHistory && props.error === null) {
     return null;
   }
@@ -1471,20 +1478,20 @@ function TimelineHistoryControl(props: MessagesTimelineHistoryControls) {
           <button
             type="button"
             disabled={props.loading}
-            aria-label="Load earlier turns"
+            aria-label={t("timeline.loadEarlierTurns")}
             onClick={() => props.onLoadEarlier()}
             className="flex w-full cursor-pointer items-center gap-3 py-1.5 text-muted-foreground text-xs hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-default"
           >
             <span aria-hidden="true" className="h-px flex-1 bg-border/70" />
             <span className="shrink-0">
-              {props.loading ? "Loading earlier turns…" : "Load earlier turns"}
+              {props.loading ? t("timeline.loadingEarlierTurns") : t("timeline.loadEarlierTurns")}
             </span>
             <span aria-hidden="true" className="h-px flex-1 bg-border/70" />
           </button>
         ) : null}
         {props.error !== null ? (
           <p role="status" className="text-center text-muted-foreground text-xs">
-            {props.error}
+            {translateServerText(props.error, locale)}
           </p>
         ) : null}
       </div>
@@ -1622,15 +1629,82 @@ function WorktreeSetupTimelineRow({
   );
 }
 
+const COMPACTION_AFTER_IDLE_RE = /^Context compacted after (.+) idle$/;
+const TURN_FOLD_WORKED_FOR_RE = /^Worked for (.+)$/;
+const TURN_FOLD_STOPPED_AFTER_RE = /^You stopped after (.+)$/;
+const TURN_FOLD_CONTINUED_FOR_RE = /^Continued for (.+)$/;
+
+function translateCompactionTitle(
+  title: string,
+  t: ReturnType<typeof useDomainI18n<typeof timelineMessages>>["t"],
+): string {
+  if (title === "Context automatically compacted before cache expiry") {
+    return t("compaction.title.beforeCacheExpires");
+  }
+  if (title === "Context compacted before sending") {
+    return t("compaction.title.onReturn");
+  }
+  const idleMatch = COMPACTION_AFTER_IDLE_RE.exec(title);
+  if (idleMatch?.[1]) {
+    return t("compaction.title.afterIdle", { age: idleMatch[1] });
+  }
+  return title;
+}
+
+function translateCompactionLabel(
+  label: string,
+  t: ReturnType<typeof useDomainI18n<typeof timelineMessages>>["t"],
+): string {
+  switch (label) {
+    case "Context compacted":
+      return t("compaction.label.compacted");
+    case "Compacting context":
+      return t("compaction.label.compacting");
+    case "Context compaction":
+      return t("compaction.label.compaction");
+    case "Context compaction failed":
+      return t("compaction.label.failed");
+    case "Context compaction stopped":
+      return t("compaction.label.stopped");
+    case "Compacting before the cache expires…":
+      return t("compaction.label.beforeCacheExpires");
+    case "Compacting…":
+      return t("working.compacting");
+    default:
+      return label.startsWith("Context compacted")
+        ? t("compaction.label.compacted") + label.slice("Context compacted".length)
+        : label;
+  }
+}
+
+function translateTurnFoldLabel(
+  label: string,
+  t: ReturnType<typeof useDomainI18n<typeof timelineMessages>>["t"],
+): string {
+  if (label === "Worked") return t("turnFold.worked");
+  if (label === "You stopped this response") return t("turnFold.stopped");
+  if (label === "Continued") return t("turnFold.continued");
+  const workedMatch = TURN_FOLD_WORKED_FOR_RE.exec(label);
+  if (workedMatch?.[1]) return t("turnFold.workedFor", { duration: workedMatch[1] });
+  const stoppedMatch = TURN_FOLD_STOPPED_AFTER_RE.exec(label);
+  if (stoppedMatch?.[1]) return t("turnFold.stoppedAfter", { duration: stoppedMatch[1] });
+  const continuedMatch = TURN_FOLD_CONTINUED_FOR_RE.exec(label);
+  if (continuedMatch?.[1]) return t("turnFold.continuedFor", { duration: continuedMatch[1] });
+  return label;
+}
+
 function ContextCompactionTimelineRow({
   row,
 }: {
   row: Extract<TimelineRow, { kind: "context-compaction" }>;
 }) {
+  const { t, locale } = useDomainI18n(timelineMessages);
+  const localizedTitle = row.title ? translateCompactionTitle(row.title, t) : undefined;
   const label =
-    row.title && row.label.startsWith("Context compacted")
-      ? row.title + row.label.slice("Context compacted".length)
-      : row.label;
+    localizedTitle && row.label.startsWith("Context compacted")
+      ? localizedTitle + row.label.slice("Context compacted".length)
+      : translateCompactionLabel(row.label, t);
+  const localizedFailure = row.failure ? translateServerText(row.failure, locale) : undefined;
   const content = (
     <span className="flex min-w-0 items-center gap-1.5">
       {row.failed ? (
@@ -1640,22 +1714,22 @@ function ContextCompactionTimelineRow({
       )}
       {row.tokenCounts ? (
         <>
-          {row.title ?? "Context compacted"} {row.tokenCounts.before}
+          {localizedTitle ?? t("compaction.label.compacted")} {row.tokenCounts.before}
           <ArrowRightIcon aria-hidden="true" className="size-3" />
           {row.tokenCounts.after} tokens
         </>
       ) : (
         label
       )}
-      {row.failure ? (
-        <span className="min-w-0 truncate opacity-80">&middot; {row.failure}</span>
+      {localizedFailure ? (
+        <span className="min-w-0 truncate opacity-80">&middot; {localizedFailure}</span>
       ) : null}
     </span>
   );
   return (
     <div
       role="separator"
-      aria-label={row.failure ? `${label}: ${row.failure}` : label}
+      aria-label={localizedFailure ? `${label}: ${localizedFailure}` : label}
       className={cn(
         "mx-auto flex w-full max-w-(--chat-content-max-width) items-center gap-3 py-1 text-xs",
         row.failed ? "text-destructive" : "text-muted-foreground",
@@ -1678,6 +1752,7 @@ function useDeferredWorkLoading(
   row: { expanded: boolean; deferredWorkItemIds?: ReadonlyArray<string> },
   onToggle: () => void,
 ) {
+  const { t } = useDomainI18n(timelineMessages);
   const ctx = use(TimelineRowCtx);
   const loadWork = useAtomCommand(threadEnvironment.loadEarlierHistory, { reportFailure: false });
   const ref = parseScopedThreadKey(ctx.routeThreadKey);
@@ -1702,7 +1777,7 @@ function useDeferredWorkLoading(
   useEffect(() => {
     if (row.expanded && anchorsKey && environmentId && threadId) loadOnExpand();
   }, [row.expanded, anchorsKey, environmentId, threadId]);
-  const error = anchorsKey && failed ? "Couldn't load work. Click to retry." : null;
+  const error = anchorsKey && failed ? t("timeline.deferredWorkLoadFailed") : null;
   const loading = ref !== null && row.expanded && anchorsKey !== "" && !failed;
   const toggle = () => {
     setFailed(false);
@@ -1714,8 +1789,13 @@ function useDeferredWorkLoading(
 }
 
 function WorkHistorySkeleton() {
+  const { t } = useDomainI18n(timelineMessages);
   return (
-    <div role="status" aria-label="Loading work history" className="space-y-2 px-1 pb-1 pt-3">
+    <div
+      role="status"
+      aria-label={t("timeline.loadingWorkHistory")}
+      className="space-y-2 px-1 pb-1 pt-3"
+    >
       {[0, 1, 2].map((index) => (
         <div key={index} className="flex items-center gap-2" aria-hidden="true">
           <Skeleton className="size-3 shrink-0" />
@@ -1730,6 +1810,7 @@ function WorkHistorySkeleton() {
 }
 
 function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-fold" }> }) {
+  const { t } = useDomainI18n(timelineMessages);
   const ctx = use(TimelineRowCtx);
   const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
     ctx.onToggleTurnFold(row.runId),
@@ -1747,7 +1828,7 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
           className="flex cursor-pointer select-none items-center gap-1 rounded-md px-1 text-sm leading-relaxed text-muted-foreground tabular-nums transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/70"
         >
           <span>
-            {row.label}
+            {translateTurnFoldLabel(row.label, t)}
             {error ? ` · ${error}` : ""}
           </span>
           <MorphIcon className="size-3.5" icon={row.expanded ? ChevronDown : ChevronRight} />
@@ -1764,6 +1845,7 @@ function TurnFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "turn-
 }
 
 function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "attempt-fold" }> }) {
+  const { t } = useDomainI18n(timelineMessages);
   const ctx = use(TimelineRowCtx);
   const { loading, error, toggle } = useDeferredWorkLoading(row, () =>
     ctx.onToggleAttemptFold(row.attemptId),
@@ -1785,10 +1867,10 @@ function AttemptFoldTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "at
           icon={row.expanded ? ChevronDown : ChevronRight}
         />
         <span className="text-xs font-medium text-foreground/80">
-          {row.label}
+          {row.label === "Superseded attempt" ? t("attemptFold.superseded") : row.label}
           {error ? ` · ${error}` : ""}
         </span>
-        <span className="text-2xs text-muted-foreground">Cut off by a steer</span>
+        <span className="text-2xs text-muted-foreground">{t("attemptFold.cutOffBySteer")}</span>
       </button>
       {loading ? <WorkHistorySkeleton /> : null}
     </div>

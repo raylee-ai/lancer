@@ -1,5 +1,7 @@
 import type { EnvironmentId, EnvironmentMachineKind } from "@lancer/contracts";
 
+import { useDomainI18n } from "../i18n";
+import { commandPaletteMessages } from "../i18n/domains/commandPalette";
 import type { SidebarProjectSnapshot } from "../sidebarProjectGrouping";
 import type { Project } from "../types";
 import {
@@ -105,12 +107,13 @@ function ProjectLocationDescription(props: {
   readonly workspaceRoot: string;
   readonly current?: boolean;
 }) {
-  const location = props.location ?? UNKNOWN_PROJECT_LOCATION;
+  const { t } = useDomainI18n(commandPaletteMessages);
+  const location = props.location ?? { ...UNKNOWN_PROJECT_LOCATION, label: t("common.remote") };
   return (
     <span className="flex min-w-0 items-center gap-1">
       {props.current ? (
         <>
-          <span className="shrink-0">Current</span>
+          <span className="shrink-0">{t("common.current")}</span>
           <CommandPaletteMetaDot />
         </>
       ) : null}

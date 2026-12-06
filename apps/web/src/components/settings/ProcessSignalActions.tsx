@@ -2,6 +2,8 @@ import type { ServerProcessSignal } from "@lancer/contracts";
 
 import { InlineButton } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
+import { useDomainI18n } from "../../i18n";
+import { p2Settings2Messages } from "../../i18n/domains/p2_settings_2";
 
 export function ProcessSignalActions({
   disabled,
@@ -10,6 +12,8 @@ export function ProcessSignalActions({
   disabled: boolean;
   onSignal: (signal: ServerProcessSignal) => void;
 }) {
+  const { t } = useDomainI18n(p2Settings2Messages);
+
   return (
     <div className="flex items-center justify-end gap-1.5">
       <Tooltip>
@@ -17,7 +21,7 @@ export function ProcessSignalActions({
           render={
             <InlineButton
               disabled={disabled}
-              aria-label="Send SIGINT"
+              aria-label={t("processSignal.sendSigint")}
               tone="muted"
               onClick={() => onSignal("SIGINT")}
             >
@@ -25,14 +29,14 @@ export function ProcessSignalActions({
             </InlineButton>
           }
         />
-        <TooltipPopup side="top">Send SIGINT</TooltipPopup>
+        <TooltipPopup side="top">{t("processSignal.sendSigint")}</TooltipPopup>
       </Tooltip>
       <Tooltip>
         <TooltipTrigger
           render={
             <InlineButton
               disabled={disabled}
-              aria-label="Send SIGKILL"
+              aria-label={t("processSignal.sendSigkill")}
               tone="destructive"
               onClick={() => onSignal("SIGKILL")}
             >
@@ -40,7 +44,7 @@ export function ProcessSignalActions({
             </InlineButton>
           }
         />
-        <TooltipPopup side="top">Send SIGKILL</TooltipPopup>
+        <TooltipPopup side="top">{t("processSignal.sendSigkill")}</TooltipPopup>
       </Tooltip>
     </div>
   );

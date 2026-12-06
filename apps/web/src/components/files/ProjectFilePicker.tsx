@@ -3,6 +3,8 @@ import { useState, type ReactNode } from "react";
 
 import { useActiveProjectTarget, type ActiveProjectTarget } from "~/hooks/useActiveProjectTarget";
 import { useTheme } from "~/hooks/useTheme";
+import { useDomainI18n } from "~/i18n";
+import { p2FilesDiffsMiscMessages } from "~/i18n/domains/p2_files_diffs_misc";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 
@@ -43,32 +45,41 @@ function HighlightedFuzzyText(props: {
   return <span className="text-muted-foreground">{parts}</span>;
 }
 
-function getEmptyStateMessage(query: string, error: string | null, isPending: boolean): string {
+function getEmptyStateMessage(
+  query: string,
+  error: string | null,
+  isPending: boolean,
+  t: ReturnType<typeof useDomainI18n<typeof p2FilesDiffsMiscMessages>>["t"],
+): string {
   if (error) return error;
   const isSearching = query.trim().length > 0;
-  if (isPending) return isSearching ? "Searching workspace files…" : "Indexing workspace files…";
-  return isSearching ? "No matching files." : "No files found.";
+  if (isPending) {
+    return isSearching ? t("filePicker.searchingWorkspace") : t("filePicker.indexingWorkspace");
+  }
+  return isSearching ? t("filePicker.noMatchingFiles") : t("filePicker.noFilesFound");
 }
 
 function EmptyProjectFilePicker() {
+  const { t } = useDomainI18n(p2FilesDiffsMiscMessages);
   return (
     <CommandPaletteContent
-      aria-label="File picker"
-      escapeLabel="Back"
-      footerActionLabel="Open file"
-      inputProps={{ disabled: true, placeholder: "Search files…" }}
+      aria-label={t("filePicker.ariaLabel")}
+      escapeLabel={t("filePicker.escapeBack")}
+      footerActionLabel={t("filePicker.openFile")}
+      inputProps={{ disabled: true, placeholder: t("filePicker.searchPlaceholder") }}
       mode="none"
       testId="project-file-picker"
       value=""
     >
       <div className="py-10 text-center text-sm text-muted-foreground">
-        Open a project to search its files.
+        {t("filePicker.openProjectPrompt")}
       </div>
     </CommandPaletteContent>
   );
 }
 
 function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveProjectTarget }) {
+  const { t } = useDomainI18n(p2FilesDiffsMiscMessages);
   const { target } = props;
   const [query, setQuery] = useState("");
   const [highlightedItemValue, setHighlightedItemValue] = useState<string | null>(null);
@@ -106,15 +117,15 @@ function OpenProjectFilePicker(props: ProjectFilePickerProps & { target: ActiveP
     },
   }));
 
-  const emptyStateMessage = getEmptyStateMessage(query, result.error, result.isPending);
+  const emptyStateMessage = getEmptyStateMessage(query, result.error, result.isPending, t);
 
   return (
     <CommandPaletteContent
-      aria-label="File picker"
+      aria-label={t("filePicker.ariaLabel")}
       autoHighlight="always"
-      escapeLabel="Back"
-      footerActionLabel="Open file"
-      inputProps={{ placeholder: "Search files…" }}
+      escapeLabel={t("filePicker.escapeBack")}
+      footerActionLabel={t("filePicker.openFile")}
+      inputProps={{ placeholder: t("filePicker.searchPlaceholder") }}
       mode="none"
       onItemHighlighted={(value) => {
         setHighlightedItemValue(typeof value === "string" ? value : null);

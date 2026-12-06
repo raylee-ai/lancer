@@ -1,9 +1,18 @@
+import { useDomainI18n } from "../../i18n";
+import { providerMetaMessages } from "../../i18n/domains/providerMeta";
 import { WizardSteps } from "../ui/wizard";
 import {
   ADD_PROVIDER_WIZARD_STEPS,
   resolveWizardNavigation,
   type WizardNavigation,
 } from "./AddProviderInstanceDialog.logic";
+
+const STEP_KEYS: Readonly<Record<string, keyof typeof providerMetaMessages>> = {
+  Provider: "wizard.step.provider",
+  Identity: "wizard.step.identity",
+  Config: "wizard.step.config",
+  "Sign in": "wizard.step.signIn",
+};
 
 interface AddProviderInstanceWizardStepsProps {
   readonly currentStep: number;
@@ -29,9 +38,15 @@ export function AddProviderInstanceWizardSteps({
   onNavigation,
   disabled = false,
 }: AddProviderInstanceWizardStepsProps) {
+  const { t } = useDomainI18n(providerMetaMessages);
+  const localizedSteps = steps.map((step) => {
+    const key = STEP_KEYS[step];
+    return key ? t(key) : step;
+  });
+
   return (
     <WizardSteps
-      steps={steps}
+      steps={localizedSteps}
       currentStep={currentStep}
       summaries={summaries}
       isStepDisabled={() => disabled}

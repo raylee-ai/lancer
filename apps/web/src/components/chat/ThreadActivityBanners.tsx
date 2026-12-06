@@ -31,6 +31,8 @@ import { Button, InlineButton } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
 import type { ThreadNowItem } from "./ThreadNow";
+import { translateMessage } from "../../i18n";
+import { p2ChatExt1Messages } from "../../i18n/domains/p2_chat_ext_1";
 
 export function extensionStatusBannerItem(
   statuses: NonNullable<OrchestrationV2ProviderSession["extensionStatuses"]>,
@@ -64,8 +66,8 @@ export function childInputNowItem(input: {
     ),
     title: childThreadInputsTitle(childThreadInputs),
     waitingLabel: childThreadInputs.every((child) => child.lineage.sideChat === true)
-      ? "Side chat waiting"
-      : "Subagent waiting",
+      ? translateMessage(p2ChatExt1Messages, "activityBanners.sideChatWaiting")
+      : translateMessage(p2ChatExt1Messages, "activityBanners.subagentWaiting"),
     description: childThreadInputs.map((child, index) => (
       <Fragment key={child.id}>
         {index > 0 ? " " : null}
@@ -79,7 +81,9 @@ export function childInputNowItem(input: {
     )),
     actions: (
       <InlineButton onClick={() => onOpenThread(first.id, first.environmentId)}>
-        {first.hasPendingApprovals ? "Open approval" : "Open question"}
+        {first.hasPendingApprovals
+          ? translateMessage(p2ChatExt1Messages, "activityBanners.openApproval")
+          : translateMessage(p2ChatExt1Messages, "activityBanners.openQuestion")}
       </InlineButton>
     ),
   };
@@ -108,18 +112,28 @@ export function goalNowItem(input: {
         {presentation.canResume && !isWorking ? (
           <>
             <InlineButton
-              onClick={() => void onSendCommand("/goal resume", "Failed to resume goal.")}
+              onClick={() =>
+                void onSendCommand(
+                  "/goal resume",
+                  translateMessage(p2ChatExt1Messages, "activityBanners.resumeGoalFailed"),
+                )
+              }
             >
-              Resume
+              {translateMessage(p2ChatExt1Messages, "activityBanners.resume")}
             </InlineButton>
             <span aria-hidden>·</span>
           </>
         ) : null}
         <InlineButton
           tone="muted"
-          onClick={() => void onSendCommand("/goal clear", "Failed to clear goal.")}
+          onClick={() =>
+            void onSendCommand(
+              "/goal clear",
+              translateMessage(p2ChatExt1Messages, "activityBanners.clearGoalFailed"),
+            )
+          }
         >
-          Clear
+          {translateMessage(p2ChatExt1Messages, "activityBanners.clear")}
         </InlineButton>
       </>
     ),
@@ -143,9 +157,11 @@ export function runStopNowItem(input: {
     ) : (
       <CircleStopIcon />
     ),
-    title: unresponsive ? "Agent not responding to Stop" : "Stopping",
+    title: unresponsive
+      ? translateMessage(p2ChatExt1Messages, "activityBanners.agentNotRespondingToStop")
+      : translateMessage(p2ChatExt1Messages, "activityBanners.stopping"),
     description: unresponsive
-      ? "It may be short on memory. Force stop kills its processes."
+      ? translateMessage(p2ChatExt1Messages, "activityBanners.forceStopHint")
       : undefined,
     actions: (
       <>
@@ -158,7 +174,9 @@ export function runStopNowItem(input: {
         />
         {unresponsive && input.canForceStop ? (
           <InlineButton disabled={input.forceStopping} onClick={input.onForceStop}>
-            {input.forceStopping ? "Force stopping..." : "Force stop"}
+            {input.forceStopping
+              ? translateMessage(p2ChatExt1Messages, "activityBanners.forceStopping")
+              : translateMessage(p2ChatExt1Messages, "activityBanners.forceStop")}
           </InlineButton>
         ) : null}
       </>
@@ -216,7 +234,10 @@ export function backgroundWorkNowItem(input: {
     title:
       only && typeof only.label !== "string" && only.task.label !== only.task.kind ? (
         <>
-          {presentation.waiting ? "Waiting" : "Running"} · {only.label}
+          {presentation.waiting
+            ? translateMessage(p2ChatExt1Messages, "activityBanners.waiting")
+            : translateMessage(p2ChatExt1Messages, "activityBanners.running")}{" "}
+          · {only.label}
         </>
       ) : (
         presentation.title
@@ -248,11 +269,13 @@ export function backgroundWorkNowItem(input: {
         )}
         {onlyThreadId === undefined ? null : (
           <InlineButton tone="muted" onClick={() => onOpenThread(onlyThreadId)}>
-            Open
+            {translateMessage(p2ChatExt1Messages, "activityBanners.open")}
           </InlineButton>
         )}
         <InlineButton disabled={input.stopDisabled} onClick={() => void input.onStop()}>
-          {input.stopping ? "Stopping..." : "Stop"}
+          {input.stopping
+            ? translateMessage(p2ChatExt1Messages, "activityBanners.stoppingEllipsis")
+            : translateMessage(p2ChatExt1Messages, "activityBanners.stop")}
         </InlineButton>
       </>
     ),
@@ -275,7 +298,9 @@ export function branchMismatchBannerItem(input: {
     icon: <GitBranchIcon />,
     title: (
       <span className="flex min-w-0 items-baseline gap-1.5">
-        <span className="shrink-0 font-normal text-muted-foreground">Branch changed from</span>
+        <span className="shrink-0 font-normal text-muted-foreground">
+          {translateMessage(p2ChatExt1Messages, "activityBanners.branchChangedFrom")}
+        </span>
         <Tooltip>
           <TooltipTrigger
             render={
@@ -285,18 +310,22 @@ export function branchMismatchBannerItem(input: {
             }
           />
           <TooltipPopup side="top">
-            This thread last ran on {mismatch.threadBranch}. Sending will continue on{" "}
-            {mismatch.currentBranch}.
+            {translateMessage(p2ChatExt1Messages, "activityBanners.branchMismatchTooltip", {
+              threadBranch: mismatch.threadBranch,
+              currentBranch: mismatch.currentBranch,
+            })}
           </TooltipPopup>
         </Tooltip>
       </span>
     ),
     actions: (
       <Button size="xs" variant="ghost" disabled={input.restoreDisabled} onClick={input.onRestore}>
-        {input.restoring ? "Restoring..." : "Restore branch"}
+        {input.restoring
+          ? translateMessage(p2ChatExt1Messages, "activityBanners.restoring")
+          : translateMessage(p2ChatExt1Messages, "activityBanners.restoreBranch")}
       </Button>
     ),
-    dismissLabel: "Dismiss branch change notice",
+    dismissLabel: translateMessage(p2ChatExt1Messages, "activityBanners.dismissBranchNotice"),
     onDismiss: input.onDismiss,
   };
 }

@@ -11,6 +11,8 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { LANCER_PROJECT_URL } from "~/branding";
 import { useLocalStorage } from "~/hooks/useLocalStorage";
+import { useDomainI18n } from "~/i18n";
+import { p2CloudGuestMessages } from "~/i18n/domains/p2_cloud_guest";
 import { isHostedStaticApp } from "~/hostedPairing";
 import { useEnvironments } from "~/state/environments";
 
@@ -29,14 +31,16 @@ interface LinkSummary {
   readonly details: ReadonlyArray<string>;
 }
 
-const PROMPT_HEADER = {
-  title: "Open this prompt",
-  description: "It opens as a draft. Nothing runs until you press Send.",
-};
+type CloudGuestTranslate = ReturnType<typeof useDomainI18n<typeof p2CloudGuestMessages>>["t"];
 
 function summarize(
   appPath: string,
+  t: CloudGuestTranslate,
 ): { ok: true; value: LinkSummary } | { ok: false; error: string } {
+  const promptHeader = {
+    title: t("promptLanding.openPromptTitle"),
+    description: t("promptLanding.openPromptDescription"),
+  };
   const url = new URL(appPath, window.location.origin);
   if (url.pathname !== "/new") {
     const prompt = parseThreadLinkPrompt(url.search);
@@ -46,12 +50,16 @@ function summarize(
       value:
         prompt.value === null
           ? {
-              title: "Open this thread",
-              description: "It opens in Lancer if you're connected to the machine it runs on.",
+              title: t("promptLanding.openThreadTitle"),
+              description: t("promptLanding.openThreadDescription"),
               prompt: null,
               details: [],
             }
-          : { ...PROMPT_HEADER, prompt: prompt.value, details: ["Opens one of your threads."] },
+          : {
+              ...promptHeader,
+              prompt: prompt.value,
+              details: [t("promptLanding.opensYourThread")],
+            },
     };
   }
   const link = parseNewThreadLink(url.search);
@@ -61,9 +69,9 @@ function summarize(
     return {
       ok: true,
       value: {
-        ...PROMPT_HEADER,
+        ...promptHeader,
         prompt: link.value.prompt,
-        details: [`Pull request ${owner}/${name}#${number}`],
+        details: [t("promptLanding.pullRequestDetail", { owner, name, number })],
       },
     };
   }
@@ -71,11 +79,19 @@ function summarize(
   return {
     ok: true,
     value: {
-      ...PROMPT_HEADER,
+      ...promptHeader,
       prompt: link.value.prompt,
       details: [
-        repository ? `Repository ${repository.owner}/${repository.name}` : "No project",
-        ...(provider ? [`Model ${model ? `${provider} ${model}` : provider}`] : []),
+        repository
+          ? t("promptLanding.repositoryDetail", { owner: repository.owner, name: repository.name })
+          : t("promptLanding.noProject"),
+        ...(provider
+          ? [
+              t("promptLanding.modelDetail", {
+                model: model ? `${provider} ${model}` : provider,
+              }),
+            ]
+          : []),
       ],
     },
   };
@@ -120,7 +136,8 @@ function HostedPromptLinkLanding({
   readonly openInAppRemembered: boolean;
   readonly onChoose: (choice: "app" | "browser", remember: boolean) => void;
 }) {
-  const summary = summarize(appPath);
+  const { t } = useDomainI18n(p2CloudGuestMessages);
+  const summary = summarize(appPath, t);
   const [remember, setRemember] = useState(false);
   const deepLink = promptLinkDeepLink(appPath);
   const onPhone = /android|iphone|ipad/i.test(navigator.userAgent);
@@ -136,7 +153,10 @@ function HostedPromptLinkLanding({
   if (!summary.ok) {
     return (
       <StandalonePage>
-        <StandalonePageHeader title="Could not open the link" description={summary.error} />
+        <StandalonePageHeader
+          title={t("promptLink.couldNotOpenTitle")}
+          description={summary.error}
+        />
       </StandalonePage>
     );
   }
@@ -147,10 +167,13 @@ function HostedPromptLinkLanding({
       <StandalonePageHeader title={title} description={description} />
       {prompt !== null && prompt.hiddenCharacters > 0 ? (
         <Alert className="mt-5" variant="error">
-          <AlertTitle>This prompt had hidden characters, it may be malicious</AlertTitle>
+          <AlertTitle>{t("promptLanding.hiddenCharsTitle")}</AlertTitle>
           <AlertDescription>
-            Lancer removed {prompt.hiddenCharacters} hidden character
-            {prompt.hiddenCharacters === 1 ? "" : "s"}. Read the prompt before you send it.
+            {prompt.hiddenCharacters === 1
+              ? t("promptLanding.hiddenCharsDescriptionOne")
+              : t("promptLanding.hiddenCharsDescriptionMany", {
+                  count: prompt.hiddenCharacters,
+                })}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -164,20 +187,20 @@ function HostedPromptLinkLanding({
       ) : null}
       <div className="mt-6 flex flex-wrap gap-2">
         <Button render={<a href={deepLink} />} onClick={() => onChoose("app", remember)}>
-          {onPhone ? "Open in app" : "Open in desktop app"}
+          {onPhone ? t("promptLanding.openInApp") : t("promptLanding.openInDesktopApp")}
         </Button>
         {canContinue ? (
           <Button variant="outline" onClick={() => onChoose("browser", remember)}>
-            Continue here
+            {t("promptLanding.continueHere")}
           </Button>
         ) : null}
         <Button variant="ghost" render={<a href={LANCER_PROJECT_URL} />}>
-          Lancer project
+          {t("promptLanding.lancerProject")}
         </Button>
       </div>
       <label className="mt-4 flex items-center gap-2 text-sm text-muted-foreground">
         <Checkbox checked={remember} onCheckedChange={(checked) => setRemember(checked === true)} />
-        Remember my choice
+        {t("promptLanding.rememberChoice")}
       </label>
     </StandalonePage>
   );

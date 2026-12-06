@@ -1,4 +1,7 @@
 import type { ClientSettingsPatch, DesktopSnapShotState, SnapShotSound } from "@lancer/contracts";
+
+import { getUiLocale, translateMessage, type UiLocale } from "../../i18n";
+import { snapShotMetaMessages } from "../../i18n/domains/snapShotMeta";
 import {
   captureSetupBackend,
   captureSetupDesktopName,
@@ -6,54 +9,113 @@ import {
   captureSetupMacPermissionsReady,
 } from "./SnapShotSetupDialog.logic";
 
-export function snapShotStatus(state: DesktopSnapShotState | null, enabled: boolean): string {
-  if (!state) return "Checking snapshots…";
-  if (state.mode === "unavailable") return state.message ?? "Not supported on this platform.";
-  if (!enabled) return "Turn this on to set up snapshots.";
-  return snapShotSetupSummary(state, enabled);
+export function snapShotStatus(
+  state: DesktopSnapShotState | null,
+  enabled: boolean,
+  locale: UiLocale = getUiLocale(),
+): string {
+  if (!state) return translateMessage(snapShotMetaMessages, "status.checking", undefined, locale);
+  if (state.mode === "unavailable") {
+    return (
+      state.message ??
+      translateMessage(snapShotMetaMessages, "status.notSupported", undefined, locale)
+    );
+  }
+  if (!enabled) {
+    return translateMessage(snapShotMetaMessages, "status.turnOnToSetup", undefined, locale);
+  }
+  return snapShotSetupSummary(state, enabled, locale);
 }
 
-export function snapShotSetupSummary(state: DesktopSnapShotState, enabled: boolean): string {
-  if (state.message) return "Capture needs attention";
+export function snapShotSetupSummary(
+  state: DesktopSnapShotState,
+  enabled: boolean,
+  locale: UiLocale = getUiLocale(),
+): string {
+  if (state.message) {
+    return translateMessage(snapShotMetaMessages, "summary.needsAttention", undefined, locale);
+  }
   if (state.linuxBackend === "hyprland" && state.hyprlandHelper?.status !== "ready")
-    return state.hyprlandHelper?.status === "error"
-      ? "Check capture access in setup"
-      : "Install the capture helper to continue";
+    return translateMessage(
+      snapShotMetaMessages,
+      state.hyprlandHelper?.status === "error"
+        ? "summary.checkAccessInSetup"
+        : "summary.installHelper",
+      undefined,
+      locale,
+    );
   if (captureSetupBackend(state) === "gnome" && state.gnomeExtension?.status !== "enabled")
-    return "Set up active-window snapshots";
+    return translateMessage(snapShotMetaMessages, "summary.setupActiveWindow", undefined, locale);
   if (captureSetupBackend(state) === "kde" && state.kdeHelper?.status !== "ready")
-    return state.kdeHelper?.status === "error"
-      ? "Check capture access in setup"
-      : "Install the capture helper to continue";
+    return translateMessage(
+      snapShotMetaMessages,
+      state.kdeHelper?.status === "error" ? "summary.checkAccessInSetup" : "summary.installHelper",
+      undefined,
+      locale,
+    );
   if (captureSetupBackend(state) === "picker")
-    return "Manual capture only. You'll choose a window each time";
-  if (!enabled) return "Enable capture to continue";
+    return translateMessage(snapShotMetaMessages, "summary.manualCaptureOnly", undefined, locale);
+  if (!enabled) {
+    return translateMessage(snapShotMetaMessages, "summary.enableToContinue", undefined, locale);
+  }
   if (state.shortcutPending)
-    return state.linuxBackend === "hyprland"
-      ? "Connecting your shortcut…"
-      : "Waiting for shortcut permission";
-  if (state.shortcutVerified) return "Ready to capture";
+    return translateMessage(
+      snapShotMetaMessages,
+      state.linuxBackend === "hyprland"
+        ? "summary.connectingShortcut"
+        : "summary.waitingPermission",
+      undefined,
+      locale,
+    );
+  if (state.shortcutVerified) {
+    return translateMessage(snapShotMetaMessages, "summary.ready", undefined, locale);
+  }
   if (state.linuxBackend === "niri" && state.shortcutBinding)
-    return "Use your shortcut from another app";
+    return translateMessage(snapShotMetaMessages, "summary.useFromAnotherApp", undefined, locale);
   if (state.linuxBackend === "hyprland" && state.shortcutActionRegistered)
-    return "Use your shortcut from another app";
-  if (state.shortcutRegistered) return state.shortcutLabel ? "Ready to capture" : "Shortcut saved";
-  return "Finish shortcut setup";
+    return translateMessage(snapShotMetaMessages, "summary.useFromAnotherApp", undefined, locale);
+  if (state.shortcutRegistered) {
+    return translateMessage(
+      snapShotMetaMessages,
+      state.shortcutLabel ? "summary.ready" : "summary.shortcutSaved",
+      undefined,
+      locale,
+    );
+  }
+  return translateMessage(snapShotMetaMessages, "summary.finishShortcutSetup", undefined, locale);
 }
 
-export function snapShotShortcutStatus(state: DesktopSnapShotState | null): string | null {
+export function snapShotShortcutStatus(
+  state: DesktopSnapShotState | null,
+  locale: UiLocale = getUiLocale(),
+): string | null {
   if (!state) return null;
   if (state.linuxBackend === "hyprland") return state.shortcutMessage;
-  if (state.shortcutPending) return "Approve the shortcut permission prompt to continue.";
-  if (state.shortcutRegistered) return state.mode === "portal" ? null : "Shortcut saved.";
+  if (state.shortcutPending) {
+    return translateMessage(snapShotMetaMessages, "shortcut.approvePrompt", undefined, locale);
+  }
+  if (state.shortcutRegistered) {
+    return state.mode === "portal"
+      ? null
+      : translateMessage(snapShotMetaMessages, "shortcut.saved", undefined, locale);
+  }
   return state.shortcutMessage;
 }
 
-export function snapShotSetupButtonLabel(state: DesktopSnapShotState | null): string {
-  if (!state) return "Continue setup";
-  if (captureSetupAccessReady(state)) return "Manage capture";
+export function snapShotSetupButtonLabel(
+  state: DesktopSnapShotState | null,
+  locale: UiLocale = getUiLocale(),
+): string {
+  if (!state) {
+    return translateMessage(snapShotMetaMessages, "button.continueSetup", undefined, locale);
+  }
+  if (captureSetupAccessReady(state)) {
+    return translateMessage(snapShotMetaMessages, "button.manageCapture", undefined, locale);
+  }
   const desktop = captureSetupDesktopName(state);
-  return desktop ? `Set up ${desktop} capture` : "Continue setup";
+  return desktop
+    ? translateMessage(snapShotMetaMessages, "button.setupDesktopCapture", { desktop }, locale)
+    : translateMessage(snapShotMetaMessages, "button.continueSetup", undefined, locale);
 }
 
 export function snapShotSetupComplete(
@@ -73,44 +135,80 @@ export type SnapShotSoundSelection = SnapShotSound | "off";
 
 export function snapShotFeedbackUnavailableMessage(
   state: DesktopSnapShotState | null,
+  locale: UiLocale = getUiLocale(),
 ): string | undefined {
   if (state?.mode !== "portal" || state.linuxFeedbackAvailable) return undefined;
   if (state.linuxBackend === "hyprland")
-    return state.hyprlandHelper?.status === "ready"
-      ? "Capture effects aren't available on this desktop."
-      : "Install or update the capture helper to enable effects.";
-  if (state.linuxBackend === "niri") return "Capture effects aren't available on Niri.";
+    return translateMessage(
+      snapShotMetaMessages,
+      state.hyprlandHelper?.status === "ready" ? "feedback.unavailable" : "feedback.installHelper",
+      undefined,
+      locale,
+    );
+  if (state.linuxBackend === "niri") {
+    return translateMessage(snapShotMetaMessages, "feedback.unavailableNiri", undefined, locale);
+  }
   if (state.linuxBackend === "kde")
-    return state.kdeHelper?.status === "ready"
-      ? "Capture effects aren't available on this desktop."
-      : "Install or update the capture helper to enable effects.";
-  return state.linuxBackend === "gnome-extension"
-    ? "Update the GNOME extension, then sign out and back in to enable effects."
-    : captureSetupBackend(state) === "gnome"
-      ? "Finish extension setup to enable effects."
-      : "Capture effects aren't available on this desktop.";
+    return translateMessage(
+      snapShotMetaMessages,
+      state.kdeHelper?.status === "ready" ? "feedback.unavailable" : "feedback.installHelper",
+      undefined,
+      locale,
+    );
+  return translateMessage(
+    snapShotMetaMessages,
+    state.linuxBackend === "gnome-extension"
+      ? "feedback.updateGnome"
+      : captureSetupBackend(state) === "gnome"
+        ? "feedback.finishGnome"
+        : "feedback.unavailable",
+    undefined,
+    locale,
+  );
 }
 
-export function snapShotDescription(state: DesktopSnapShotState | null): string {
-  return state?.mode === "portal" && captureSetupBackend(state) === "picker"
-    ? "Automatic capture isn't available here. Choose a window instead."
-    : "Capture a window and attach it to your current draft.";
+export function snapShotDescription(
+  state: DesktopSnapShotState | null,
+  locale: UiLocale = getUiLocale(),
+): string {
+  return translateMessage(
+    snapShotMetaMessages,
+    state?.mode === "portal" && captureSetupBackend(state) === "picker"
+      ? "description.manualPicker"
+      : "description.default",
+    undefined,
+    locale,
+  );
 }
 
 export function snapShotAccessibilityUnavailableMessage(
   state: DesktopSnapShotState | null,
+  locale: UiLocale = getUiLocale(),
 ): string | undefined {
   if (state?.mode !== "portal") return undefined;
   if (state.linuxBackend === "picker" || state.linuxBackend === "screenshot-portal")
-    return "This desktop only provides a screenshot.";
+    return translateMessage(
+      snapShotMetaMessages,
+      "accessibility.screenshotOnly",
+      undefined,
+      locale,
+    );
   return undefined;
 }
 
-export function snapShotUnavailableMessage(hasBridge: boolean): string | undefined {
+export function snapShotUnavailableMessage(
+  hasBridge: boolean,
+  locale: UiLocale = getUiLocale(),
+): string | undefined {
   if (hasBridge) return undefined;
-  return typeof window !== "undefined" && window.desktopBridge
-    ? "Update the desktop app to use snapshots."
-    : "Only available in the desktop app.";
+  return translateMessage(
+    snapShotMetaMessages,
+    typeof window !== "undefined" && window.desktopBridge
+      ? "unavailable.updateDesktop"
+      : "unavailable.desktopOnly",
+    undefined,
+    locale,
+  );
 }
 
 export function snapShotSoundPatch(sound: SnapShotSoundSelection): ClientSettingsPatch {

@@ -8,6 +8,8 @@ import type { RelayClientEnvironmentRecord } from "@lancer/contracts/relay";
 import { ServerIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { useDomainI18n } from "~/i18n";
+import { p2CloudGuestMessages } from "~/i18n/domains/p2_cloud_guest";
 import {
   deregisterManagedRelayEnvironmentCommand,
   useManagedRelayEnvironments,
@@ -31,19 +33,6 @@ import { useT3ChatLink } from "./useT3ChatLink";
 
 const linkedAtFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
-function linkedAtLabel(value: string): string {
-  const linkedAt = new Date(value);
-  return Number.isNaN(linkedAt.getTime())
-    ? "Link date unavailable"
-    : `Linked ${linkedAtFormatter.format(linkedAt)}`;
-}
-
-function endpointLabel(environment: RelayClientEnvironmentRecord): string {
-  return environment.endpoint.providerKind === "cloudflare_tunnel"
-    ? "Managed tunnel"
-    : "Activity publishing only";
-}
-
 function T3ConnectEnvironmentRow(props: {
   readonly environment: RelayClientEnvironmentRecord;
   readonly confirmationOpen: boolean;
@@ -51,7 +40,16 @@ function T3ConnectEnvironmentRow(props: {
   readonly onConfirmationChange: (open: boolean) => void;
   readonly onDeregister: (environment: RelayClientEnvironmentRecord) => void;
 }) {
+  const { t } = useDomainI18n(p2CloudGuestMessages);
   const { environment } = props;
+  const linkedAt = new Date(environment.linkedAt);
+  const linkedAtText = Number.isNaN(linkedAt.getTime())
+    ? t("t3ConnectProfile.linkDateUnavailable")
+    : t("t3ConnectProfile.linkedAt", { date: linkedAtFormatter.format(linkedAt) });
+  const endpointText =
+    environment.endpoint.providerKind === "cloudflare_tunnel"
+      ? t("t3ConnectProfile.endpointManagedTunnel")
+      : t("t3ConnectProfile.endpointActivityOnly");
   return (
     <ClerkUserProfileRow icon={<ServerIcon className="size-4" />}>
       <Collapsible open={props.confirmationOpen} onOpenChange={props.onConfirmationChange}>
@@ -61,13 +59,13 @@ function T3ConnectEnvironmentRow(props: {
               {environment.label}
             </h3>
             <p className="mt-1 text-xs leading-4.5 text-muted-foreground">
-              {linkedAtLabel(environment.linkedAt)} · {endpointLabel(environment)}
+              {linkedAtText} · {endpointText}
             </p>
           </div>
           <CollapsibleTrigger
             render={
               <Button size="sm" variant="destructive-outline" disabled={props.mutationPending}>
-                Deregister
+                {t("t3ConnectProfile.deregister")}
               </Button>
             }
           />
@@ -78,17 +76,16 @@ function T3ConnectEnvironmentRow(props: {
             <div
               className="rounded-lg border border-input bg-muted/32 px-5 py-4 shadow-xs/5"
               role="group"
-              aria-label={`Confirm deregistration of ${environment.label}`}
+              aria-label={t("t3ConnectProfile.confirmDeregisterAria", { label: environment.label })}
             >
               <h4 className="text-sm leading-4.5 font-semibold text-foreground">
-                Deregister server
+                {t("t3ConnectProfile.deregisterServerTitle")}
               </h4>
               <p className="mt-1 text-xs leading-4.5 text-muted-foreground">
-                “{environment.label}” will be removed from this account.
+                {t("t3ConnectProfile.deregisterServerLead", { label: environment.label })}
               </p>
               <p className="mt-4 max-w-xl text-xs leading-4.5 text-muted-foreground">
-                T3 Connect access will be revoked, any managed tunnel will be removed, and a host
-                space will become available. Local connections on your devices are not changed.
+                {t("t3ConnectProfile.deregisterServerBody")}
               </p>
               <div className="mt-4 flex justify-end gap-2">
                 <Button
@@ -97,7 +94,7 @@ function T3ConnectEnvironmentRow(props: {
                   disabled={props.mutationPending}
                   onClick={() => props.onConfirmationChange(false)}
                 >
-                  Cancel
+                  {t("common.cancel")}
                 </Button>
                 <Button
                   size="sm"
@@ -105,7 +102,9 @@ function T3ConnectEnvironmentRow(props: {
                   disabled={props.mutationPending}
                   onClick={() => props.onDeregister(environment)}
                 >
-                  {props.mutationPending ? "Deregistering…" : "Deregister"}
+                  {props.mutationPending
+                    ? t("t3ConnectProfile.deregistering")
+                    : t("t3ConnectProfile.deregister")}
                 </Button>
               </div>
             </div>
@@ -117,6 +116,7 @@ function T3ConnectEnvironmentRow(props: {
 }
 
 function T3ConnectTunnelUsage() {
+  const { t } = useDomainI18n(p2CloudGuestMessages);
   const usage = useManagedTunnelUsage();
   const t3Chat = useT3ChatLink();
   if (usage.used === null || usage.limit === null) return null;
@@ -127,7 +127,7 @@ function T3ConnectTunnelUsage() {
         <p className="mt-2 text-xs leading-4.5 text-muted-foreground">
           {usage.upgrade === "link" && t3Chat.linkUrl ? (
             <>
-              Confirm on{" "}
+              {t("t3Chat.confirmOnPrefix")}
               <a
                 className="underline"
                 href={t3Chat.linkUrl}
@@ -136,14 +136,14 @@ function T3ConnectTunnelUsage() {
               >
                 t3.chat
               </a>
-              , then select Refresh.
+              {t("t3Chat.confirmOnSuffix")}
             </>
           ) : (
             <>
               {tunnelUpgradeCopy(usage.upgrade)}{" "}
               {usage.upgrade === "link" ? (
                 <InlineButton disabled={t3Chat.pending !== null} onClick={() => void t3Chat.link()}>
-                  {t3Chat.pending === "link" ? "Opening…" : "Link T3 Chat"}
+                  {t3Chat.pending === "link" ? t("t3Chat.opening") : t("t3Chat.linkAction")}
                 </InlineButton>
               ) : (
                 <a
@@ -152,7 +152,7 @@ function T3ConnectTunnelUsage() {
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  Upgrade on T3 Chat
+                  {t("t3Chat.upgradeLink")}
                 </a>
               )}
             </>
@@ -164,6 +164,7 @@ function T3ConnectTunnelUsage() {
 }
 
 export function T3ConnectUserProfilePage() {
+  const { t } = useDomainI18n(p2CloudGuestMessages);
   const environmentsState = useManagedRelayEnvironments();
   const deregisterEnvironment = useAtomCommand(deregisterManagedRelayEnvironmentCommand, {
     reportFailure: false,
@@ -206,8 +207,8 @@ export function T3ConnectUserProfilePage() {
       void refreshRelayEnvironments();
       toastManager.add({
         type: "success",
-        title: "Server deregistered",
-        description: "T3 Connect access was revoked and a host space is now available.",
+        title: t("t3ConnectProfile.deregisterSuccessTitle"),
+        description: t("t3ConnectProfile.deregisterSuccessDescription"),
       });
       return;
     }
@@ -216,7 +217,8 @@ export function T3ConnectUserProfilePage() {
     // The relay may have removed it before failing.
     environmentsState.refresh();
     const cause = squashAtomCommandFailure(result);
-    const message = cause instanceof Error ? cause.message : "Could not deregister the server.";
+    const message =
+      cause instanceof Error ? cause.message : t("t3ConnectProfile.deregisterFallbackError");
     const traceId = findErrorTraceId(cause);
     console.error("[t3-connect] Could not deregister environment", {
       environmentId: environment.environmentId,
@@ -227,12 +229,12 @@ export function T3ConnectUserProfilePage() {
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: "Could not deregister server",
+        title: t("t3ConnectProfile.deregisterErrorTitle"),
         description: relayFailureReason(cause) ?? message,
         ...(traceId
           ? {
               actionProps: {
-                children: "Copy trace ID",
+                children: t("t3ConnectProfile.copyTraceId"),
                 onClick: () => void navigator.clipboard?.writeText(traceId),
               },
               actionVariant: "outline",
@@ -259,7 +261,7 @@ export function T3ConnectUserProfilePage() {
   return (
     <ClerkUserProfilePage
       title="T3 Connect"
-      description="Environments registered to your account. Connections on this device are managed in Settings."
+      description={t("t3ConnectProfile.description")}
       action={
         <ClerkUserProfileRefreshButton
           disabled={deregisteringEnvironmentId !== null}
@@ -273,7 +275,7 @@ export function T3ConnectUserProfilePage() {
         {environmentsState.error ? (
           <div className="mb-4 border-t border-destructive/35 py-3 text-xs" role="alert">
             <p className="font-medium text-destructive-foreground">
-              Could not load T3 Connect environments
+              {t("t3ConnectProfile.loadErrorTitle")}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">{environmentsState.error}</p>
           </div>
@@ -281,7 +283,7 @@ export function T3ConnectUserProfilePage() {
 
         {isInitialLoad ? (
           <p className="border-t py-4 text-xs text-muted-foreground" role="status">
-            Loading environments…
+            {t("t3ConnectProfile.loadingEnvironments")}
           </p>
         ) : environments.length > 0 ? (
           <ul className="border-t">
@@ -305,11 +307,8 @@ export function T3ConnectUserProfilePage() {
                 <ServerIcon />
               </EmptyMedia>
               <EmptyHeader>
-                <EmptyTitle>No T3 Connect environments</EmptyTitle>
-                <EmptyDescription>
-                  Link an environment from its local Settings to make it available through T3
-                  Connect.
-                </EmptyDescription>
+                <EmptyTitle>{t("t3ConnectProfile.emptyTitle")}</EmptyTitle>
+                <EmptyDescription>{t("t3ConnectProfile.emptyDescription")}</EmptyDescription>
               </EmptyHeader>
             </Empty>
           </div>

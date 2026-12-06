@@ -1,4 +1,7 @@
 import { useState } from "react";
+
+import { useDomainI18n } from "../../i18n";
+import { providerMetaMessages } from "../../i18n/domains/providerMeta";
 import {
   NumberField,
   NumberFieldDecrement,
@@ -21,6 +24,7 @@ export function IntervalSecondsField({
   step: number;
   onCommit: (seconds: number, options: { onFailed: () => void }) => void;
 }) {
+  const { t } = useDomainI18n(providerMetaMessages);
   const [field, setField] = useState({
     saved: value,
     draft: value as number | null,
@@ -30,6 +34,7 @@ export function IntervalSecondsField({
   if (field.saved !== value) {
     setField({ ...field, saved: value, draft: value, committed: value });
   }
+  const capitalizedLabel = `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
 
   return (
     <NumberField
@@ -66,11 +71,9 @@ export function IntervalSecondsField({
       }}
     >
       <NumberFieldGroup>
-        <NumberFieldDecrement aria-label={`Decrease ${label}`} />
-        <NumberFieldInput
-          aria-label={`${label.charAt(0).toUpperCase()}${label.slice(1)} in seconds`}
-        />
-        <NumberFieldIncrement aria-label={`Increase ${label}`} />
+        <NumberFieldDecrement aria-label={t("interval.decreaseAria", { label })} />
+        <NumberFieldInput aria-label={t("interval.inputAria", { label: capitalizedLabel })} />
+        <NumberFieldIncrement aria-label={t("interval.increaseAria", { label })} />
       </NumberFieldGroup>
     </NumberField>
   );

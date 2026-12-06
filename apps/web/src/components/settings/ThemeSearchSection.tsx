@@ -15,6 +15,8 @@ import {
   type ThemeDefinition,
 } from "../../themePalette";
 import { sourceControlIcon } from "../../sourceControlPresentation";
+import { translateMessage, useDomainI18n } from "../../i18n";
+import { p2Settings7Messages } from "../../i18n/domains/p2_settings_7";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -35,12 +37,15 @@ const DOWNLOAD_FORMAT = new Intl.NumberFormat(undefined, {
   maximumFractionDigits: 1,
 });
 const SUGGESTED_SEARCHES = ["Dracula", "Catppuccin", "Nord", "Tokyo Night"];
-const SORT_OPTIONS: ReadonlyArray<{ value: OpenVsxThemeSort; label: string }> = [
-  { value: "downloadCount", label: "Most downloaded" },
-  { value: "rating", label: "Best rated" },
-  { value: "timestamp", label: "Newest" },
-  { value: "relevance", label: "Most relevant" },
-];
+const SORT_OPTIONS = [
+  { value: "downloadCount", labelKey: "themeSearch.sortMostDownloaded" },
+  { value: "rating", labelKey: "themeSearch.sortBestRated" },
+  { value: "timestamp", labelKey: "themeSearch.sortNewest" },
+  { value: "relevance", labelKey: "themeSearch.sortMostRelevant" },
+] as const satisfies ReadonlyArray<{
+  value: OpenVsxThemeSort;
+  labelKey: keyof typeof p2Settings7Messages;
+}>;
 const SEARCH_DEBOUNCE_MS = 350;
 
 function sourceHost(url: string): string | null {
@@ -134,7 +139,11 @@ export function createThemeSearch(
           if (controller.signal.aborted) return;
           view.setResults(null);
           shownKey = null;
-          view.setError(cause instanceof Error ? cause.message : "Open VSX search failed.");
+          view.setError(
+            cause instanceof Error
+              ? cause.message
+              : translateMessage(p2Settings7Messages, "themeSearch.searchFailed"),
+          );
         },
       )
       .then(() => {
@@ -234,6 +243,7 @@ export function ThemeSearchSection({
   signal: AbortSignal;
   onInstalled: (themes: ReadonlyArray<ThemeDefinition>, context: { updated: boolean }) => void;
 }) {
+  const { t } = useDomainI18n(p2Settings7Messages);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<OpenVsxThemeSort>("downloadCount");
   const [results, setResults] = useState<ReadonlyArray<OpenVsxThemeExtension> | null>(null);
@@ -263,7 +273,7 @@ export function ThemeSearchSection({
     try {
       installedCollection = getStoredCustomThemeCollection(extension.collectionId);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Installed themes could not be read.");
+      setError(cause instanceof Error ? cause.message : t("themeSearch.readInstalledFailed"));
       return;
     }
     const updated = installedCollection.length > 0;
@@ -284,28 +294,28 @@ export function ThemeSearchSection({
       }
     } catch (cause) {
       if (!installSignal.aborted) {
-        setError(cause instanceof Error ? cause.message : "That theme could not be added.");
+        setError(cause instanceof Error ? cause.message : t("themeSearch.addThemeFailed"));
       }
     }
     if (themeSearch.endInstall(installSignal)) setInstallingId(null);
   };
 
+  const activeSortOption = SORT_OPTIONS.find((option) => option.value === sortBy);
+
   return (
     <section className="space-y-3" aria-labelledby="theme-search-heading">
       <div>
         <h3 className="text-sm font-medium" id="theme-search-heading">
-          Search community themes
+          {t("themeSearch.heading")}
         </h3>
-        <p className="mt-0.5 text-muted-foreground text-xs">
-          Find open-source themes from Open VSX.
-        </p>
+        <p className="mt-0.5 text-muted-foreground text-xs">{t("themeSearch.description")}</p>
       </div>
       <InputGroup>
         <InputGroupAddon>
           {isSearching ? <Spinner aria-hidden /> : <SearchIcon aria-hidden />}
         </InputGroupAddon>
         <InputGroupInput
-          aria-label="Search Open VSX themes"
+          aria-label={t("themeSearch.searchInputAriaLabel")}
           autoFocus
           onChange={(event) => changeQuery(event.currentTarget.value)}
           onKeyDown={(event) => {
@@ -313,7 +323,7 @@ export function ThemeSearchSection({
             if (event.key === "Enter" && !isSearching && installingId === null)
               themeSearch.searchNow();
           }}
-          placeholder="Search themes..."
+          placeholder={t("themeSearch.searchPlaceholder")}
           size="lg"
           type="search"
           value={query}
@@ -323,7 +333,7 @@ export function ThemeSearchSection({
       {!isSearching || results !== null ? (
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            <p className="text-muted-foreground text-xs">Popular</p>
+            <p className="text-muted-foreground text-xs">{t("themeSearch.popular")}</p>
             {SUGGESTED_SEARCHES.map((suggestion) => (
               <Button
                 key={suggestion}
@@ -344,21 +354,25 @@ export function ThemeSearchSection({
           </div>
           {results && results.length > 0 ? (
             <div className="flex shrink-0 items-center justify-end gap-2">
-              <p className="text-muted-foreground text-xs">Sort</p>
+              <p className="text-muted-foreground text-xs">{t("themeSearch.sort")}</p>
               <Select
                 disabled={installingId !== null}
                 value={sortBy}
                 onValueChange={handleSortChange}
               >
-                <SelectTrigger size="sm" className="w-40" aria-label="Sort themes">
+                <SelectTrigger
+                  size="sm"
+                  className="w-40"
+                  aria-label={t("themeSearch.sortAriaLabel")}
+                >
                   <SelectValue>
-                    {SORT_OPTIONS.find((option) => option.value === sortBy)?.label}
+                    {activeSortOption ? t(activeSortOption.labelKey) : null}
                   </SelectValue>
                 </SelectTrigger>
                 <SelectPopup align="end" alignItemWithTrigger={false}>
                   {SORT_OPTIONS.map((option) => (
                     <SelectItem key={option.value} hideIndicator value={option.value}>
-                      {option.label}
+                      {t(option.labelKey)}
                     </SelectItem>
                   ))}
                 </SelectPopup>
@@ -370,9 +384,11 @@ export function ThemeSearchSection({
 
       <div className="sr-only" role="status">
         {isSearching
-          ? "Searching themes..."
+          ? t("themeSearch.searching")
           : results
-            ? `${results.length} supported ${results.length === 1 ? "theme" : "themes"} found.`
+            ? results.length === 1
+              ? t("themeSearch.resultsCountSingular", { count: results.length })
+              : t("themeSearch.resultsCountPlural", { count: results.length })
             : ""}
       </div>
 
@@ -384,15 +400,17 @@ export function ThemeSearchSection({
 
       {isSearching && results === null ? (
         <div className="flex min-h-20 items-center justify-center gap-2 text-muted-foreground text-sm">
-          <Spinner /> Searching themes...
+          <Spinner /> {t("themeSearch.searching")}
         </div>
       ) : null}
 
       {results ? (
         results.length === 0 ? (
           <div className="flex min-h-40 flex-col items-center justify-center rounded-2xl border border-dashed text-center">
-            <p className="text-sm font-medium">No supported open-source themes found</p>
-            <p className="mt-1 text-muted-foreground text-xs">Try a broader search.</p>
+            <p className="text-sm font-medium">{t("themeSearch.emptyTitle")}</p>
+            <p className="mt-1 text-muted-foreground text-xs">
+              {t("themeSearch.emptyDescription")}
+            </p>
           </div>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -401,8 +419,17 @@ export function ThemeSearchSection({
               const isInstalled = getCustomThemes().some(
                 (theme) => theme.collection?.id === extension.collectionId,
               );
-              const action = isInstalled ? "Update" : "Install";
-              const progressAction = isInstalled ? "Updating" : "Installing";
+              const action = isInstalled ? t("themeSearch.update") : t("themeSearch.install");
+              const progressLabel = isInstalled
+                ? t("themeSearch.updatingEllipsis")
+                : t("themeSearch.installingEllipsis");
+              const buttonAriaLabel = isInstalling
+                ? isInstalled
+                  ? t("themeSearch.ariaUpdating", { name: extension.name })
+                  : t("themeSearch.ariaInstalling", { name: extension.name })
+                : isInstalled
+                  ? t("themeSearch.ariaUpdate", { name: extension.name })
+                  : t("themeSearch.ariaInstall", { name: extension.name });
               return (
                 <article
                   className="group flex min-w-0 flex-col gap-3 rounded-xl border border-border/70 bg-card/60 p-3 transition-colors hover:bg-accent/20"
@@ -413,19 +440,23 @@ export function ThemeSearchSection({
                     <div className="min-w-0 flex-1">
                       <h4 className="truncate text-sm font-medium">{extension.name}</h4>
                       <p className="truncate text-muted-foreground text-xs">
-                        {extension.publisher} · {DOWNLOAD_FORMAT.format(extension.downloadCount)}{" "}
-                        downloads
+                        {t("themeSearch.publisherDownloads", {
+                          publisher: extension.publisher,
+                          downloads: DOWNLOAD_FORMAT.format(extension.downloadCount),
+                        })}
                       </p>
                     </div>
                   </div>
                   <p className="line-clamp-2 min-h-8 text-muted-foreground text-xs leading-4">
-                    {extension.description || "A community color theme for your editor."}
+                    {extension.description || t("themeSearch.defaultDescription")}
                   </p>
                   <div className="mt-auto flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       {extension.sourceUrl ? (
                         <Button
-                          aria-label={`View source for ${extension.name}`}
+                          aria-label={t("themeSearch.viewSourceAriaLabel", {
+                            name: extension.name,
+                          })}
                           render={<a href={extension.sourceUrl} rel="noreferrer" target="_blank" />}
                           size="icon-micro"
                           variant="ghost-muted"
@@ -435,7 +466,7 @@ export function ThemeSearchSection({
                       ) : null}
                     </div>
                     <Button
-                      aria-label={`${isInstalling ? progressAction : action} ${extension.name}`}
+                      aria-label={buttonAriaLabel}
                       disabled={installingId !== null}
                       size="xs"
                       variant="outline"
@@ -448,7 +479,7 @@ export function ThemeSearchSection({
                       ) : (
                         <PackagePlusIcon />
                       )}
-                      {isInstalling ? `${progressAction}...` : action}
+                      {isInstalling ? progressLabel : action}
                     </Button>
                   </div>
                 </article>
@@ -466,14 +497,17 @@ export function ThemeSearchSection({
       >
         <AlertDialogPopup>
           <AlertDialogHeader>
-            <AlertDialogTitle>Update “{pendingUpdate?.name}”?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {t("themeSearch.updateDialogTitle", { name: pendingUpdate?.name ?? "" })}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This replaces its installed variants, including any local edits. Variants no longer in
-              the extension will be removed.
+              {t("themeSearch.updateDialogDescription")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogClose render={<Button variant="outline" />}>Cancel</AlertDialogClose>
+            <AlertDialogClose render={<Button variant="outline" />}>
+              {t("common.cancel")}
+            </AlertDialogClose>
             <Button
               onClick={() => {
                 const extension = pendingUpdate;
@@ -481,7 +515,7 @@ export function ThemeSearchSection({
                 if (extension) void handleInstall(extension, true);
               }}
             >
-              Update theme
+              {t("themeSearch.updateThemeConfirm")}
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>
