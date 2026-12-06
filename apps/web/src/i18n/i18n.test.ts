@@ -8,6 +8,7 @@ import {
   translateMessage,
   translateServerText,
 } from "./index";
+import { resolveSystemUiLocale } from "./store";
 
 describe("i18n", () => {
   afterEach(() => {
@@ -21,6 +22,18 @@ describe("i18n", () => {
     setUiLocale("zh-CN");
     expect(getUiLocale()).toBe("zh-CN");
     expect(translateMessage(commonMessages, "action.save")).toBe("保存");
+  });
+
+  it("resolves English by default and zh-CN only when primary system language is Chinese", () => {
+    expect(resolveSystemUiLocale([])).toBe("en");
+    expect(resolveSystemUiLocale([undefined, null, ""])).toBe("en");
+    expect(resolveSystemUiLocale(["en-US", "zh-CN"])).toBe("en");
+    expect(resolveSystemUiLocale(["ja-JP"])).toBe("en");
+    expect(resolveSystemUiLocale(["zh-CN", "en-US"])).toBe("zh-CN");
+    expect(resolveSystemUiLocale(["zh-Hans-CN"])).toBe("zh-CN");
+    expect(resolveSystemUiLocale(["zh_TW"])).toBe("zh-CN");
+    expect(resolveSystemUiLocale(["zh"])).toBe("zh-CN");
+    expect(resolveSystemUiLocale([undefined, "zh-HK"])).toBe("zh-CN");
   });
 
   it("interpolates template parameters cleanly", () => {

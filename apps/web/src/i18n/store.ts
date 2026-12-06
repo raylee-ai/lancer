@@ -3,6 +3,7 @@ import { useSyncExternalStore } from "react";
 import type { UiLocale } from "./types";
 
 const UI_LOCALE_STORAGE_KEY = "lancer:ui-locale:v1";
+const CHINESE_LOCALE_PATTERN = /^zh(?:$|[-_])/i;
 const listeners = new Set<() => void>();
 
 function isUiLocale(value: unknown): value is UiLocale {
@@ -19,9 +20,27 @@ function readStoredLocale(): UiLocale | null {
   }
 }
 
+export function resolveSystemUiLocale(
+  candidates: ReadonlyArray<string | null | undefined>,
+): UiLocale {
+  const primary = candidates.find(
+    (value): value is string => typeof value === "string" && value.trim().length > 0,
+  );
+  return primary && CHINESE_LOCALE_PATTERN.test(primary.trim()) ? "zh-CN" : "en";
+}
+
+function detectSystemLocales(): ReadonlyArray<string | null | undefined> {
+  const systemLocale =
+    typeof window !== "undefined" ? window.desktopBridge?.getSystemLocale?.() : undefined;
+  const browserLanguages =
+    typeof navigator !== "undefined" ? [...(navigator.languages ?? []), navigator.language] : [];
+  return [systemLocale, ...browserLanguages];
+}
+
 function defaultUiLocale(): UiLocale {
-  // Existing frontend tests query English accessible names; keep Vitest on English by default.
-  return import.meta.env.MODE === "test" ? "en" : "zh-CN";
+  // Keep Vitest deterministic on English regardless of host OS locale.
+  if (import.meta.env.MODE === "test") return "en";
+  return resolveSystemUiLocale(detectSystemLocales());
 }
 
 function syncDocumentLang(locale: UiLocale): void {
