@@ -193,7 +193,12 @@ async function main() {
       "These builds have been promoted for wider testing, but may still contain bugs. The beta is optional; the store app also works with Nightly servers.",
     ].join("\n");
     // The build number makes retries and unchanged hourly checks idempotent.
-    publishBeta(tag, apkPath, notes, `Lancer Harness Android beta ${build.versionName} (${build.versionCode})`);
+    publishBeta(
+      tag,
+      apkPath,
+      notes,
+      `Lancer Harness Android beta ${build.versionName} (${build.versionCode})`,
+    );
   } finally {
     fs.rmSync(path.dirname(apkPath), { recursive: true, force: true });
   }

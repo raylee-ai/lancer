@@ -50,7 +50,12 @@ export function SourceText({ style, children, nativeTextRef, ...props }: SourceT
   }
   return (
     <TextAncestorContext.Provider value={contextValue}>
-      <LancerSourceTextNativeComponent allowFontScaling selectable {...props} style={flattenedStyle}>
+      <LancerSourceTextNativeComponent
+        allowFontScaling
+        selectable
+        {...props}
+        style={flattenedStyle}
+      >
         {runs}
       </LancerSourceTextNativeComponent>
     </TextAncestorContext.Provider>

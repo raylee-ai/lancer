@@ -81,7 +81,9 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("ServerEnvironmen
       const baseDir = yield* fs.makeTempDirectoryScoped();
       const prefix = `${baseDir}/node`;
       const entry = `${prefix}/lib/node_modules/@raylee-ai/lancer-harness/dist/bin.mjs`;
-      yield* fs.makeDirectory(`${prefix}/lib/node_modules/@raylee-ai/lancer-harness/dist`, { recursive: true });
+      yield* fs.makeDirectory(`${prefix}/lib/node_modules/@raylee-ai/lancer-harness/dist`, {
+        recursive: true,
+      });
       yield* fs.makeDirectory(`${prefix}/bin`, { recursive: true });
       yield* fs.writeFileString(entry, "");
       yield* fs.writeFileString(

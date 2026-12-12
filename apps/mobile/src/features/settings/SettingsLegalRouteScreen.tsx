@@ -9,7 +9,9 @@ import { LEGAL_URL } from "./lib/legal-document-url";
 export function SettingsLegalRouteScreen() {
   const navigation = useNavigation();
   if (LEGAL_URL) {
-    return <SettingsLegalDocumentRouteScreen documentName="Project notices" documentUrl={LEGAL_URL} />;
+    return (
+      <SettingsLegalDocumentRouteScreen documentName="Project notices" documentUrl={LEGAL_URL} />
+    );
   }
   return (
     <View className="flex-1 bg-sheet">
@@ -24,8 +26,8 @@ export function SettingsLegalRouteScreen() {
           copyright notices and third-party licenses.
         </Text>
         <Text className="text-base text-foreground">
-          Your connected model provider can receive the messages and workspace files used for a task.
-          Keep workspace pairing links and provider credentials private.
+          Your connected model provider can receive the messages and workspace files used for a
+          task. Keep workspace pairing links and provider credentials private.
         </Text>
       </View>
     </View>

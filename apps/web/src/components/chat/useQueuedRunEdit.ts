@@ -1,8 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  makeQueuedRunEditStore,
-  makeQueuedRunsAtom,
-} from "@lancer/client-runtime/queued-run-edit";
+import { makeQueuedRunEditStore, makeQueuedRunsAtom } from "@lancer/client-runtime/queued-run-edit";
 import type { ThreadStructure } from "@lancer/client-runtime/state/shell";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,

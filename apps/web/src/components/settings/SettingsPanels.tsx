@@ -2096,7 +2096,9 @@ export function AboutSettingsPanel() {
           }
           control={
             <Button
-              render={<a href={UPSTREAM_PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />}
+              render={
+                <a href={UPSTREAM_PRIVACY_POLICY_URL} target="_blank" rel="noreferrer noopener" />
+              }
               size="sm"
               variant="outline"
             >

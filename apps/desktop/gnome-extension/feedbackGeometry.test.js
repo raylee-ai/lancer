@@ -5,13 +5,17 @@ const window = (pid, title) => ({ get_pid: () => pid, get_title: () => title });
 
 it("activates only a window of the process authenticated by D-Bus", () => {
   const target = window(42, "Lancer Code");
-  expect(findCaptureDestination([window(99, "Lancer Code"), target], 42, "Lancer Code")).toBe(target);
+  expect(findCaptureDestination([window(99, "Lancer Code"), target], 42, "Lancer Code")).toBe(
+    target,
+  );
   expect(findCaptureDestination([window(99, "Lancer Code")], 42, "Lancer Code")).toBeUndefined();
   expect(findCaptureDestination([target], 42, "Title before navigation")).toBe(target);
 });
 
 it("does not guess between ambiguous windows from the same process", () => {
-  expect(findCaptureDestination([window(42, "Lancer"), window(42, "Lancer")], 42, "Lancer")).toBeUndefined();
+  expect(
+    findCaptureDestination([window(42, "Lancer"), window(42, "Lancer")], 42, "Lancer"),
+  ).toBeUndefined();
   expect(findCaptureDestination([window(42, "A"), window(42, "B")], 42, "C")).toBeUndefined();
 });
 

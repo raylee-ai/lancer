@@ -1,9 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { PhoneViewer } from "@lancer/client-runtime/device/phone-viewer";
-import type {
-  DeviceAccessorySource,
-  DeviceModelSource,
-} from "@lancer/client-runtime/device/model";
+import type { DeviceAccessorySource, DeviceModelSource } from "@lancer/client-runtime/device/model";
 import type { DeviceShapeProfile } from "@lancer/client-runtime/device/shape-profile";
 import type { createPhoneInteraction } from "@lancer/client-runtime/device/phone-interaction";
 import type { DeviceScreenSize, DeviceStreamClient } from "@lancer/client-runtime/device/stream";

@@ -81,7 +81,14 @@ it.effect.each([
     expect(calls).toHaveLength(1);
     expect(calls[0]).toMatchObject({
       command: expect.stringMatching(/[/\\]npm(?:\.cmd)?$/i),
-      args: ["view", "--global", "--json", `@raylee-ai/lancer-harness@${fixture.spec}`, "version", "lancer"],
+      args: [
+        "view",
+        "--global",
+        "--json",
+        `@raylee-ai/lancer-harness@${fixture.spec}`,
+        "version",
+        "lancer",
+      ],
       maxOutputBytes: 256 * 1024,
     });
     yield* TestClock.adjust("1 minute");

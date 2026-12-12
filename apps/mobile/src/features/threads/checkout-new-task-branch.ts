@@ -1,9 +1,6 @@
 import type { EnvironmentProject } from "@lancer/client-runtime/state/shell";
 import type { VcsRef } from "@lancer/client-runtime/state/vcs";
-import {
-  type AtomCommandResult,
-  mapAtomCommandResult,
-} from "@lancer/client-runtime/state/runtime";
+import { type AtomCommandResult, mapAtomCommandResult } from "@lancer/client-runtime/state/runtime";
 import type {
   VcsListRefsInput,
   VcsListRefsResult,

@@ -1,10 +1,5 @@
 import { scopeProjectRef } from "@lancer/client-runtime/environment";
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectId,
-  ScopedProjectRef,
-} from "@lancer/contracts";
+import type { EnvironmentId, ModelSelection, ProjectId, ScopedProjectRef } from "@lancer/contracts";
 import type { ComposerThreadDraftState, DraftThreadEnvMode } from "../composerDraftStore";
 
 type ComposerModelSelectionState = Pick<

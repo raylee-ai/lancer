@@ -79,7 +79,9 @@ async function install(dir, key) {
   const staging = fs.mkdtempSync(`${dir}.staging-`);
   try {
     const file = path.join(staging, archive);
-    if ((await download(`${base}/harness-v${version}/${archive}`, file)) !== line[1].toLowerCase()) {
+    if (
+      (await download(`${base}/harness-v${version}/${archive}`, file)) !== line[1].toLowerCase()
+    ) {
       throw new Error(`checksum mismatch for ${archive}`);
     }
     // Windows' own tar.exe reads zip; a Git-for-Windows tar on PATH cannot.

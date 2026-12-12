@@ -545,7 +545,6 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@pierre/diffs": "catalog:",
     "@lancer/contracts": "workspace:*",
     "@lancer/provider-acp-registry": "workspace:*",
     "@lancer/provider-core": "workspace:*",
@@ -560,6 +559,7 @@
     "@lancer/shared": "workspace:*",
     "@lancer/source-control-core": "workspace:*",
     "@lancer/source-control-definitions": "workspace:*",
+    "@pierre/diffs": "catalog:",
     "effect": "catalog:",
     "jszip": "3.10.1",
     "three": "0.180.0"

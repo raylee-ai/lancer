@@ -1,7 +1,4 @@
-export const CLIENT_NAMES = [
-  "ai.lancer.harness.SnapShot",
-  "ai.lancer.harness.dev.SnapShot",
-];
+export const CLIENT_NAMES = ["ai.lancer.harness.SnapShot", "ai.lancer.harness.dev.SnapShot"];
 
 export function isWaylandSession(meta) {
   // GNOME 50 removed the X11 compositor and this API. GNOME 45–49 still need the check.

@@ -1,11 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  DEFAULT_SERVER_SETTINGS,
-  ProviderDriverKind,
-  ProviderInstanceId,
-} from "@lancer/contracts";
+import { DEFAULT_SERVER_SETTINGS, ProviderDriverKind, ProviderInstanceId } from "@lancer/contracts";
 import { AcpRegistrySettings } from "../settings.ts";
 import * as HostProcess from "@lancer/shared/HostProcess";
 import { SpawnExecutableResolution } from "@lancer/shared/shell";

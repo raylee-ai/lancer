@@ -48,7 +48,7 @@ Use one of these per machine:
 
 | OS      | Native policy                                                                                        | Policy file                                       |
 | ------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| macOS   | Configuration profile for `ai.lancer.harness`                                                       | `/Library/Application Support/Lancer/policy.json` |
+| macOS   | Configuration profile for `ai.lancer.harness`                                                        | `/Library/Application Support/Lancer/policy.json` |
 | Windows | Group Policy template, or a `Policy` JSON value (both under `HKLM\SOFTWARE\Policies\Lancer\Harness`) | `C:\Program Files\Lancer\policy.json`             |
 | Linux   |                                                                                                      | `/etc/lancer/policy.json`                         |
 

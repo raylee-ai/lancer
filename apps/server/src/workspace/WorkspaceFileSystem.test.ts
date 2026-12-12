@@ -206,9 +206,13 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
         const input = { cwd, relativePath: "lancer.json", allowMissing: true };
         yield* writeTextFile(cwd, "t3.json", "legacy");
         expect((yield* files.readFile(input)).exists).toBe(false);
-        expect((yield* files.readFile({ ...input, useLegacyProjectConfig: true })).contents).toBe("legacy");
+        expect((yield* files.readFile({ ...input, useLegacyProjectConfig: true })).contents).toBe(
+          "legacy",
+        );
         yield* writeTextFile(cwd, "lancer.json", "current");
-        expect((yield* files.readFile({ ...input, useLegacyProjectConfig: true })).contents).toBe("current");
+        expect((yield* files.readFile({ ...input, useLegacyProjectConfig: true })).contents).toBe(
+          "current",
+        );
       }),
     );
 

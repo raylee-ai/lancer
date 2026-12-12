@@ -1,9 +1,4 @@
-import type {
-  KeybindingCommand,
-  ProjectId,
-  ProjectScript,
-  EnvironmentId,
-} from "@lancer/contracts";
+import type { KeybindingCommand, ProjectId, ProjectScript, EnvironmentId } from "@lancer/contracts";
 import { AuthSettingsWriteScope, EnvironmentAuthorizationError } from "@lancer/contracts";
 import type { UnifiedSettings } from "@lancer/contracts/settings";
 import {

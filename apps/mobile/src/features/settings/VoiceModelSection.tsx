@@ -148,7 +148,8 @@ function ModelStats(props: { readonly model: EnvironmentSpeechModel; readonly la
           [
             "speed",
             <>
-              <Text className="font-lancer-medium text-foreground">{data.secondsPer30s} s</Text> / 30 s
+              <Text className="font-lancer-medium text-foreground">{data.secondsPer30s} s</Text> /
+              30 s
             </>,
           ],
         ] as const)

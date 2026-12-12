@@ -50,7 +50,9 @@ export function useNewTaskProjectDefaults(project: EnvironmentProject | null) {
   );
   const lancerProjectFileData = lancerProjectFileQuery.data as ProjectReadFileResult | null;
   const lancerProjectFile =
-    lancerProjectFileData === null || lancerProjectFileData.exists === false || lancerProjectFileData.truncated
+    lancerProjectFileData === null ||
+    lancerProjectFileData.exists === false ||
+    lancerProjectFileData.truncated
       ? null
       : parseLancerProjectFile(lancerProjectFileData.contents);
   const projectSettings = resolveProjectSettings(

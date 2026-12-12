@@ -16,21 +16,18 @@ export const Architecture = Context.Reference<NodeJS.Architecture>(
   },
 );
 
-export const LinuxLibc = Context.Reference<"gnu" | "musl">(
-  "@lancer/shared/HostProcess/LinuxLibc",
-  {
-    defaultValue: () => {
-      try {
-        const report = process.report?.getReport() as
-          | { header?: { glibcVersionRuntime?: unknown } }
-          | undefined;
-        return typeof report?.header?.glibcVersionRuntime === "string" ? "gnu" : "musl";
-      } catch {
-        return "musl";
-      }
-    },
+export const LinuxLibc = Context.Reference<"gnu" | "musl">("@lancer/shared/HostProcess/LinuxLibc", {
+  defaultValue: () => {
+    try {
+      const report = process.report?.getReport() as
+        | { header?: { glibcVersionRuntime?: unknown } }
+        | undefined;
+      return typeof report?.header?.glibcVersionRuntime === "string" ? "gnu" : "musl";
+    } catch {
+      return "musl";
+    }
   },
-);
+});
 
 export const Hostname = Context.Reference<string>("@lancer/shared/HostProcess/Hostname", {
   defaultValue: () => NodeOS.hostname(),
@@ -46,12 +43,9 @@ export const Username = Context.Reference<string | null>("@lancer/shared/HostPro
   },
 });
 
-export const HomeDirectory = Context.Reference<string>(
-  "@lancer/shared/HostProcess/HomeDirectory",
-  {
-    defaultValue: () => NodeOS.homedir(),
-  },
-);
+export const HomeDirectory = Context.Reference<string>("@lancer/shared/HostProcess/HomeDirectory", {
+  defaultValue: () => NodeOS.homedir(),
+});
 
 export const Environment = Context.Reference<NodeJS.ProcessEnv>(
   "@lancer/shared/HostProcess/Environment",

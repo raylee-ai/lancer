@@ -48,14 +48,18 @@ it("accepts signed stacked PR telemetry without granting cache writes or trustin
     };
     expect(
       await authorizeCacheWrite(
-        request(await token("123", "https://ci-reader:secret@cache.example/projects/lancer-harness")),
+        request(
+          await token("123", "https://ci-reader:secret@cache.example/projects/lancer-harness"),
+        ),
         allowed,
         keys,
       ),
     ).toMatchObject({ repository_id: "123" });
     await expect(
       authorizeCacheWrite(
-        request(await token("123", "https://ci-reader:secret@other.example/projects/lancer-harness")),
+        request(
+          await token("123", "https://ci-reader:secret@other.example/projects/lancer-harness"),
+        ),
         allowed,
         keys,
       ),

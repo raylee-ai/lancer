@@ -84,9 +84,10 @@ const make = Effect.gen(function* () {
   const handle = Effect.fn("TaskCache.handle")(
     function* (request: Request, context: Pick<Cloudflare.ExecutionContext, "waitUntil">) {
       const url = new URL(request.url);
-      const route = /^\/projects\/lancer-harness\/(fetch|store|telemetry|blob\/([0-9a-f-]{36}))$/.exec(
-        url.pathname,
-      );
+      const route =
+        /^\/projects\/lancer-harness\/(fetch|store|telemetry|blob\/([0-9a-f-]{36}))$/.exec(
+          url.pathname,
+        );
       const operation = route?.[1] ?? "unknown";
       const writing = operation === "store";
       yield* Effect.annotateCurrentSpan({
@@ -142,7 +143,9 @@ const make = Effect.gen(function* () {
                 ),
               );
               if (!writing && operation !== "telemetry") yield* checkLimit(operation);
-              const scope = yield* protocol(() => getScope(bindings.INDEX, "lancer-harness", stats));
+              const scope = yield* protocol(() =>
+                getScope(bindings.INDEX, "lancer-harness", stats),
+              );
               if (operation === "telemetry") {
                 let identity = developer ?? undefined;
                 if (identity === undefined) {

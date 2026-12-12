@@ -20,10 +20,18 @@ describe("preview stages", () => {
   });
 
   it("matches only tunnels of the exact stage", () => {
-    expect(isPreviewTunnelName(`lancerharnessrelay-managedendpoint-pr-42-${KEY}`, "pr-42")).toBe(true);
-    expect(isPreviewTunnelName(`lancerharnessrelay-managedendpoint-pr-42-${KEY}`, "pr-4")).toBe(false);
-    expect(isPreviewTunnelName(`lancerharnessrelay-managedendpoint-prod-${KEY}`, "pr-42")).toBe(false);
-    expect(isPreviewTunnelName(`lancerharnessrelay-managedendpoint-pr-42-xyz`, "pr-42")).toBe(false);
+    expect(isPreviewTunnelName(`lancerharnessrelay-managedendpoint-pr-42-${KEY}`, "pr-42")).toBe(
+      true,
+    );
+    expect(isPreviewTunnelName(`lancerharnessrelay-managedendpoint-pr-42-${KEY}`, "pr-4")).toBe(
+      false,
+    );
+    expect(isPreviewTunnelName(`lancerharnessrelay-managedendpoint-prod-${KEY}`, "pr-42")).toBe(
+      false,
+    );
+    expect(isPreviewTunnelName(`lancerharnessrelay-managedendpoint-pr-42-xyz`, "pr-42")).toBe(
+      false,
+    );
   });
 
   it("matches only hostnames of the exact stage under the tunnel zone", () => {

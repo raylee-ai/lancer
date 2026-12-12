@@ -223,7 +223,10 @@ it.effect("does not charge authenticated budgets for anonymous or malformed requ
       ),
       { waitUntil: () => {} },
     );
-    expect(limit.mock.calls).toEqual([[{ key: "lancer-harness:telemetry" }], [{ key: "lancer-harness:blob" }]]);
+    expect(limit.mock.calls).toEqual([
+      [{ key: "lancer-harness:telemetry" }],
+      [{ key: "lancer-harness:blob" }],
+    ]);
   }).pipe(
     Effect.provide(
       Cache.layer.pipe(
@@ -298,7 +301,8 @@ it.effect("keeps artifacts private and limits CI reader credentials to reads", (
   Effect.gen(function* () {
     const cache = yield* Cache.Cache;
     const context = { waitUntil: () => {} };
-    const blob = "https://cache.example/projects/lancer-harness/blob/12345678-1234-1234-1234-123456789abc";
+    const blob =
+      "https://cache.example/projects/lancer-harness/blob/12345678-1234-1234-1234-123456789abc";
     for (const url of [blob, "https://cache.example/projects/lancer-harness/fetch"]) {
       const method = url === blob ? "GET" : "POST";
       expect((yield* cache.handle(new Request(url, { method }), context)).status).toBe(401);
@@ -318,7 +322,10 @@ it.effect("keeps artifacts private and limits CI reader credentials to reads", (
     expect((yield* cache.handle(new Request(blob, { headers }), context)).status).toBe(200);
     expect(
       (yield* cache.handle(
-        new Request("https://cache.example/projects/lancer-harness/store", { method: "POST", headers }),
+        new Request("https://cache.example/projects/lancer-harness/store", {
+          method: "POST",
+          headers,
+        }),
         context,
       )).status,
     ).toBe(403);

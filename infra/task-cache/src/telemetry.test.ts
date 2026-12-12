@@ -98,7 +98,10 @@ it("skips unauthenticated endpoints without consuming the delivery budget", asyn
     for (const file of skipped)
       NodeFS.writeFileSync(
         NodePath.join(queue, file),
-        JSON.stringify({ endpoint: "https://old.example/projects/lancer-harness", event: { id: file } }),
+        JSON.stringify({
+          endpoint: "https://old.example/projects/lancer-harness",
+          event: { id: file },
+        }),
       );
     NodeFS.writeFileSync(
       NodePath.join(queue, "b.json"),

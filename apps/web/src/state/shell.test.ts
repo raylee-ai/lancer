@@ -1,7 +1,4 @@
-import {
-  BearerConnectionTarget,
-  PrimaryConnectionTarget,
-} from "@lancer/client-runtime/connection";
+import { BearerConnectionTarget, PrimaryConnectionTarget } from "@lancer/client-runtime/connection";
 import type { EnvironmentCatalogState } from "@lancer/client-runtime/state/connections";
 import { EMPTY_SHELL_STATE, type EnvironmentShellState } from "@lancer/client-runtime/state/shell";
 import { EnvironmentId } from "@lancer/contracts";
