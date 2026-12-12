@@ -37,6 +37,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as SqlError from "effect/sql/SqlError";
 import * as Stream from "effect/Stream";
 
+import { buildTemporaryWorktreeBranchName } from "@lancer/shared/git";
 import { toolOutputImages } from "@lancer/shared/toolOutput";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerConfig from "../config.ts";
@@ -139,6 +140,7 @@ const layerFailingWrites = (
     ).pipe(Layer.provide(layerTestEventSink)),
   );
 
+const temporaryBranch = buildTemporaryWorktreeBranchName(() => "abcd1234");
 const makeSharedWorktree = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
   const git = yield* GitVcsDriver.GitVcsDriver;
@@ -159,7 +161,7 @@ const makeSharedWorktree = Effect.gen(function* () {
     "-m",
     "initial",
   ]);
-  yield* command(repo, ["worktree", "add", "-b", "lancer/abcd1234", worktreePath]);
+  yield* command(repo, ["worktree", "add", "-b", temporaryBranch, worktreePath]);
   return { repo, worktreePath, command };
 });
 const modelSelection = {
@@ -1814,7 +1816,7 @@ layer("ProviderEventIngestorV2", (it) => {
         if (rootEvent.type !== "thread.created") throw new Error("Expected thread fixture");
         const parent = {
           ...rootEvent.payload,
-          branch: "lancer/abcd1234",
+          branch: temporaryBranch,
           worktreePath,
         };
         yield* eventSink.write({ events: [{ ...rootEvent, payload: parent }] });
@@ -1935,7 +1937,7 @@ layer("ProviderEventIngestorV2", (it) => {
       Effect.gen(function* () {
         const { worktreePath, command } = yield* makeSharedWorktree;
         const git = yield* GitVcsDriver.GitVcsDriver;
-        const branch = scenario === "explicit" ? "child-feature" : "lancer/abcd1234";
+        const branch = scenario === "explicit" ? "child-feature" : temporaryBranch;
         if (scenario === "explicit") yield* command(worktreePath, ["branch", "-m", branch]);
         if (scenario === "detached") yield* command(worktreePath, ["checkout", "--detach"]);
         const now = yield* DateTime.now;

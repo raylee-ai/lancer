@@ -3382,10 +3382,10 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         yield* git(cwd, ["fetch", "origin"]);
         yield* git(cwd, ["fetch", "upstream"]);
         yield* git(cwd, ["checkout", "-b", "lancer/temporary"]);
-        yield* git(cwd, ["config", "branch.t3/temporary.t3-merge-base", "main"]);
+        yield* git(cwd, ["config", "branch.lancer/temporary.t3-merge-base", "main"]);
         yield* git(cwd, [
           "config",
-          "branch.t3/temporary.t3-merge-base-ref",
+          "branch.lancer/temporary.t3-merge-base-ref",
           "refs/remotes/upstream/main",
         ]);
         yield* writeTextFile(cwd, "feature.txt", "thread work\n");
@@ -4337,7 +4337,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
         const renamed = yield* driver.renameBranch({
           cwd,
           oldBranch: "t3-abcd1234",
-          newBranch: "lancer/fix-login",
+          newBranch: "t3/fix-login",
         });
 
         assert.equal(renamed.branch, "t3-fix-login-1");
@@ -4359,7 +4359,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           const renamed = yield* driver.renameBranch({
             cwd,
             oldBranch: "t3-abcd1234",
-            newBranch: "lancer/fix-login",
+            newBranch: "t3/fix-login",
           });
 
           assert.equal(renamed.branch, "t3-fix-login-1");
@@ -5131,7 +5131,7 @@ it.layer(layerTest)("GitVcsDriver core integration", (it) => {
           assert.equal(yield* git(created.worktree.path, ["branch", "--show-current"]), branch);
           assert.include(
             yield* git(cwd, ["-c", "core.quotePath=false", "worktree", "list", "--porcelain"]),
-            `worktree ${created.worktree.path}`,
+            `worktree ${NodeFS.realpathSync.native(created.worktree.path).replaceAll("\\", "/")}`,
           );
           folders.add(folder);
         }

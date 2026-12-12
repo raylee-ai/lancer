@@ -116,9 +116,10 @@ const writeFakeRuntime = (
   path: Path.Path,
   versionDir: string,
   childSource: string,
+  executable: "lancer" | "t3" = "lancer",
 ) =>
   Effect.gen(function* () {
-    const entryPath = path.join(versionDir, "t3");
+    const entryPath = path.join(versionDir, executable);
     yield* fs.makeDirectory(versionDir, { recursive: true });
     yield* fs.writeFileString(entryPath, `#!${process.execPath}\n${childSource}`);
     yield* fs.chmod(entryPath, 0o755);
@@ -159,6 +160,8 @@ it.layer(NodeServices.layer)("service state persistence", (it) => {
             "PATH=/bad",
             "Path=/bad",
             "LANCER_HOME=/bad",
+            "lancer_home=/bad",
+            "T3CODE_HOME=/bad",
             "t3code_home=/bad",
             "T3_BOOT_SERVICE_UNIT=bad",
             "t3_boot_service_unit=bad",
@@ -176,7 +179,7 @@ it.layer(NodeServices.layer)("service state persistence", (it) => {
       }),
   );
 
-  it.effect("a fresh launcher clears a restart deferred by t3 update", () =>
+  it.effect("a fresh launcher clears a restart deferred by lancer update", () =>
     Effect.gen(function* () {
       const fs = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
@@ -280,14 +283,12 @@ if (context.update?.status === "pending") {
   process.exit(0);
 }
 `;
-      for (const version of ["1.0.0", "1.1.0"]) {
-        yield* writeFakeRuntime(
-          fs,
-          path,
-          path.join(root, "runtime", "versions", version),
-          childSource,
-        );
-      }
+      // Upgrade from a legacy executable and prefer the current one when both names exist.
+      const versions = path.join(root, "runtime", "versions");
+      yield* writeFakeRuntime(fs, path, path.join(versions, "1.0.0"), childSource, "t3");
+      const target = path.join(versions, "1.1.0");
+      yield* writeFakeRuntime(fs, path, target, "process.exit(3);", "t3");
+      yield* writeFakeRuntime(fs, path, target, childSource);
       yield* Effect.promise(() =>
         writeServiceState(statePath, {
           protocol: SERVICE_LAUNCHER_PROTOCOL,

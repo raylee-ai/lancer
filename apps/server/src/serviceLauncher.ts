@@ -48,22 +48,6 @@ interface ManagedChild {
   readonly process: NodeChildProcess.ChildProcess;
 }
 
-const runtimePaths = (baseDir: string, version: string) => {
-  const versionDir = NodePath.join(baseDir, "runtime", "versions", version);
-  // oxlint-disable-next-line lancer/no-global-process-runtime -- Standalone launcher has no Effect runtime.
-  const executableName = process.platform === "win32" ? "t3.exe" : "t3";
-  return {
-    versionDir,
-    entryPath: NodePath.join(versionDir, executableName),
-    sentinelPath: NodePath.join(versionDir, ".install-complete"),
-  };
-};
-
-const runtimeSpawnArguments = (paths: ReturnType<typeof runtimePaths>) => ({
-  command: paths.entryPath,
-  args: ["serve"],
-});
-
 const DB_FILE_SUFFIXES = ["", "-wal", "-shm"] as const;
 const RESTORE_MARKER = ".restore-pending";
 
@@ -86,6 +70,7 @@ async function pathExists(target: string): Promise<boolean> {
 const MANAGED_SERVICE_ENV_NAMES = new Set([
   "PATH",
   "LANCER_HOME",
+  "T3CODE_HOME",
   "T3_BOOT_SERVICE_UNIT",
   SERVICE_LAUNCHER_CONTEXT_ENV,
 ]);
@@ -382,16 +367,19 @@ export async function writeServiceState(filePath: string, state: ServiceState): 
   }
 }
 
-async function runtimeExists(baseDir: string, version: string): Promise<boolean> {
-  const paths = runtimePaths(baseDir, version);
+async function runtimeEntryPath(baseDir: string, version: string): Promise<string | undefined> {
+  const versionDir = NodePath.join(baseDir, "runtime", "versions", version);
+  // oxlint-disable-next-line lancer/no-global-process-runtime -- Standalone launcher has no Effect runtime.
+  const suffix = process.platform === "win32" ? ".exe" : "";
   try {
-    const [entry, sentinel] = await Promise.all([
-      NodeFSP.stat(paths.entryPath),
-      NodeFSP.readFile(paths.sentinelPath, "utf8"),
-    ]);
-    return entry.isFile() && sentinel.trim() === version;
+    const sentinel = await NodeFSP.readFile(NodePath.join(versionDir, ".install-complete"), "utf8");
+    if (sentinel.trim() !== version) return undefined;
+    // Pre-rename runtimes can still be active or serve as a rollback target.
+    const current = NodePath.join(versionDir, `lancer${suffix}`);
+    const entry = (await pathExists(current)) ? current : NodePath.join(versionDir, `t3${suffix}`);
+    return (await NodeFSP.stat(entry)).isFile() ? entry : undefined;
   } catch {
-    return false;
+    return undefined;
   }
 }
 
@@ -556,7 +544,7 @@ export class Launcher {
       await this.#returnToPrevious(update, "failed", "rollback-interrupted");
       return;
     }
-    if (!(await runtimeExists(this.#baseDir, update.targetVersion))) {
+    if ((await runtimeEntryPath(this.#baseDir, update.targetVersion)) === undefined) {
       await this.#returnToPrevious(update, "failed", "target-runtime-missing");
       return;
     }
@@ -579,18 +567,17 @@ export class Launcher {
 
   async #startChild(version: string, role: ChildRole, update?: ServiceUpdateRecord): Promise<void> {
     if (this.#stopping) return;
-    if (!(await runtimeExists(this.#baseDir, version))) {
-      throw new Error(`Selected t3@${version} runtime is missing or incomplete.`);
+    const entryPath = await runtimeEntryPath(this.#baseDir, version);
+    if (entryPath === undefined) {
+      throw new Error(`Selected lancer@${version} runtime is missing or incomplete.`);
     }
     if (this.#stopping) return;
-    const paths = runtimePaths(this.#baseDir, version);
     const context: ServiceLauncherContext = {
       protocol: SERVICE_LAUNCHER_PROTOCOL,
       childVersion: version,
       ...(update === undefined ? {} : { update }),
     };
-    const spawnArguments = runtimeSpawnArguments(paths);
-    const child = NodeChildProcess.spawn(spawnArguments.command, spawnArguments.args, {
+    const child = NodeChildProcess.spawn(entryPath, ["serve"], {
       env: { ...this.#environment, [SERVICE_LAUNCHER_CONTEXT_ENV]: JSON.stringify(context) },
       stdio: ["inherit", "inherit", "inherit", "ipc"],
     });
@@ -669,7 +656,7 @@ export class Launcher {
       await reject("The requested database path is not absolute.");
       return;
     }
-    if (!(await runtimeExists(this.#baseDir, message.targetVersion))) {
+    if ((await runtimeEntryPath(this.#baseDir, message.targetVersion)) === undefined) {
       await reject("The requested target runtime is missing or incomplete.");
       return;
     }

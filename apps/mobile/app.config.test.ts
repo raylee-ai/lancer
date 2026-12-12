@@ -1,4 +1,3 @@
-import { DEFAULT_HOSTED_APP_URL } from "@lancer/shared/connectAuth";
 import { afterEach, expect, it, vi } from "vite-plus/test";
 
 import appleAppSiteAssociation from "../web/public/.well-known/apple-app-site-association.json";
@@ -6,16 +5,22 @@ import assetLinks from "../web/public/.well-known/assetlinks.json";
 
 // Keep config parsing independent of local env files and build credentials.
 vi.mock("../../scripts/lib/public-config.ts", () => ({
-  loadRepoEnv: () => ({ APP_VARIANT: process.env.APP_VARIANT }),
+  loadRepoEnv: () => ({
+    APP_VARIANT: process.env.APP_VARIANT,
+    LANCER_MOBILE_LINK_HOST: process.env.LANCER_MOBILE_LINK_HOST,
+    LANCER_APPLE_TEAM_ID: process.env.LANCER_APPLE_TEAM_ID,
+  }),
 }));
 
 afterEach(() => {
   vi.unstubAllEnvs();
 });
 
-async function loadConfig(variant: string | undefined) {
+async function loadConfig(variant: string | undefined, host?: string, team?: string) {
   vi.resetModules();
   vi.stubEnv("APP_VARIANT", variant);
+  vi.stubEnv("LANCER_MOBILE_LINK_HOST", host);
+  vi.stubEnv("LANCER_APPLE_TEAM_ID", team);
   return (await import("./app.config.ts")).default;
 }
 
@@ -34,14 +39,34 @@ it.each([
   const config = await loadConfig(value);
   expect(config.ios?.bundleIdentifier).toBe(identifier);
   expect(config.android?.package).toBe(identifier);
-  // Copied thread links open this app only while app.t3.codes lists it.
-  const host = new URL(DEFAULT_HOSTED_APP_URL).host;
-  expect(config.ios?.associatedDomains).toContain(`applinks:${host}`);
-  expect(appleAppSiteAssociation.applinks.details[0]?.appIDs).toContain(
-    `${config.ios?.appleTeamId}.${identifier}`,
-  );
-  expect(config.android?.intentFilters?.[0]?.data).toEqual([
-    { scheme: "https", host, pathPrefix: "/threads/" },
+  expect(config.ios?.associatedDomains).toEqual([]);
+  expect(config.ios?.appleTeamId).toBeUndefined();
+  expect(config.android?.intentFilters).toEqual([]);
+
+  const host = "links.example.invalid";
+  const linked = await loadConfig(value, host, "TESTTEAM01");
+  expect(linked.ios?.bundleIdentifier).toBe(identifier);
+  expect(linked.android?.package).toBe(identifier);
+  expect(linked.ios?.appleTeamId).toBe("TESTTEAM01");
+  expect(linked.ios?.associatedDomains).toEqual([`applinks:${host}`]);
+  expect(linked.android?.intentFilters).toEqual([
+    {
+      action: "VIEW",
+      autoVerify: true,
+      data: [{ scheme: "https", host, pathPrefix: "/threads/" }],
+      category: ["BROWSABLE", "DEFAULT"],
+    },
   ]);
-  expect(assetLinks.map((link) => link.target.package_name)).toContain(identifier);
+});
+
+// Only the development Lancer app is registered in the bundled web associations.
+it("matches the development identifiers in both thread-link association files", async () => {
+  const config = await loadConfig("development", "links.example.invalid", "ARK85ZXQ4Z");
+  expect(appleAppSiteAssociation.applinks.details[0]?.appIDs).toContain(
+    `${config.ios?.appleTeamId}.${config.ios?.bundleIdentifier}`,
+  );
+  expect(appleAppSiteAssociation.applinks.details[0]?.components).toContainEqual({
+    "/": "/threads/*",
+  });
+  expect(assetLinks.map((link) => link.target.package_name)).toContain(config.android?.package);
 });

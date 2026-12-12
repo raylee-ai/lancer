@@ -788,6 +788,8 @@ export const make = Effect.gen(function* () {
   const excludedProjectAncestors = [
     path.join(homeDir, "Downloads"),
     path.join(homeDir, "Documents", "Codex"),
+    // Git and session providers can report the symlink target of the configured worktree root.
+    yield* fileSystem.realPath(worktreesDir).pipe(Effect.orElseSucceed(() => worktreesDir)),
   ];
 
   const isExcludedProjectPath = (candidatePath: string) =>
