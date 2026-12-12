@@ -47,6 +47,9 @@ runs:
           # so its first parent is the base branch and the diff is the PR's change.
           base=HEAD^1
           mode=()
+        elif [[ "$EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/ci/verify-* ]]; then
+          # Test the whole candidate, including native lint, even on branch creation.
+          decide
         else
           base=$BEFORE_SHA
           git fetch --quiet --no-tags --depth=1 --filter=blob:none origin "$base" \

@@ -1,19 +1,7 @@
-import type { ProcessEvent, ProcessFixture, ProcessViewState } from "./process-types";
+import type { ProcessEvent, ProcessFixture } from "./process-types";
 
 import { segment, smoothstep, type Point } from "./geometry";
-export {
-  clamp,
-  segment,
-  smoothstep,
-  cubicEase,
-  FLIGHT_SECONDS,
-  LANDING_SECONDS,
-  flightEase,
-  outEase,
-  springEase,
-  bezier,
-} from "./geometry";
-export type { Point } from "./geometry";
+export { clamp, segment, outEase, springEase } from "./geometry";
 export function eventLanes(fixture: ProcessFixture) {
   // Relay columns are ordered pipeline stages, including stages not reached yet.
   if (fixture.timelineEnd !== undefined || fixture.nativeLayout) return fixture.lanes;
@@ -132,51 +120,10 @@ export function nativeClock(timestamp?: string): string {
   const date = new Date(timestamp ?? "");
   return Number.isNaN(date.getTime()) ? "" : nativeClockFormat.format(date);
 }
-export function knownDurationSeconds(
-  steps: readonly { readonly duration: string }[],
-): number | null {
-  const durations = steps.flatMap((step) => {
-    const match = /^(\d+(?:\.\d+)?)s$/.exec(step.duration.trim());
-    return match ? [Number(match[1])] : [];
-  });
-  if (!durations.length) return null;
-  return Math.max(1, Math.round(durations.reduce((total, seconds) => total + seconds, 0)));
-}
-/** Keep the arrival head visible across two frames before removing its route. */
-export function presentArrivalTime(
-  eventTime: number,
-  scheduledTime: number,
-  frame: number,
-  shownFrame: number | undefined,
-): { readonly time: number; readonly shownFrame: number | undefined } {
-  if (!(scheduledTime >= eventTime)) return { time: scheduledTime, shownFrame: undefined };
-  const shown = shownFrame ?? frame;
-  return {
-    time: frame <= shown + 1 ? eventTime - 1e-4 : scheduledTime,
-    shownFrame: shown,
-  };
-}
 export const clock = (time: number) => {
   const seconds = 20 * 3600 + 10 * 60 + Math.round(time * 7);
   return `${String(Math.floor(seconds / 3600)).padStart(2, "0")}:${String(Math.floor(seconds / 60) % 60).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 };
-export function currentActor(fixture: ProcessFixture, state: ProcessViewState) {
-  if (state.currentActor) return state.currentActor;
-  const events = fixture.events.filter(
-    (event) => state.lane === "all" || event.lane === state.lane,
-  );
-  const event =
-    state.lane === "all"
-      ? events
-          .filter(
-            (event) => event.time <= state.time && event.kind !== "tool" && event.actor !== "you",
-          )
-          .at(-1)
-      : (events.find(
-          (event) => event.time > state.time && event.kind !== "tool" && event.actor !== "you",
-        ) ?? events.filter((event) => event.actor !== "you").at(-1));
-  return event?.actor.split("+").at(-1) ?? "grok";
-}
 export const EVENT_NAMES: Readonly<Record<ProcessEvent["kind"], string>> = {
   activity: "Activity",
   start: "Start",

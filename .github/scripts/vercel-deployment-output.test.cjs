@@ -37,6 +37,8 @@ function runStep(script, stdout, exitCode = 0) {
         encoding: "utf8",
         env: {
           PATH: process.env.PATH,
+          LANCER_WEB_ROUTER_URL: "https://router.example.invalid",
+          LANCER_MARKETING_PROJECT: "fixture-marketing",
           VERCEL_TOKEN: "fixture-token",
           VERCEL_ORG_ID: "fixture-org",
           VERCEL_PROJECT_ID: "fixture-project",

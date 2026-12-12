@@ -37,6 +37,17 @@ describe("check:changed", () => {
     assert.strictEqual(defaultConcurrency(1, 64 * GiB), 1);
   });
 
+  it("runs server shards on full builds and routes server changes to them only once", () => {
+    const packages = readWorkspace();
+    assert.isTrue(decide([], packages, true).outputs.test_server);
+
+    const server = decide(["apps/server/src/ws.ts"], packages, false).outputs;
+    assert.isTrue(server.test_server);
+    assert.isTrue(server.build);
+    assert.notInclude(server.test_packages.split(" "), "lancer");
+    assert.isFalse(decide(["apps/web/src/main.tsx"], packages, false).outputs.test_server);
+  });
+
   it("runs the server tests for the one guide they read and leaves other docs inert", () => {
     const packages = readWorkspace();
     assert.isTrue(
