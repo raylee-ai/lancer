@@ -24,8 +24,8 @@ class LancerReviewDiffModule : Module() {
       Prop("selectedRowIdsJson") { view: LancerReviewDiffView, selectedRowIdsJson: String ->
         view.setSelectedRowIdsJson(selectedRowIdsJson)
       }
-      Prop("collapsedCommentIdsJson") { view: LancerReviewDiffView, collapsedCommentIdsJson: String ->
-        view.setCollapsedCommentIdsJson(collapsedCommentIdsJson)
+      Prop("collapsedCommentIdsJson") { view: LancerReviewDiffView, idsJson: String ->
+        view.setCollapsedCommentIdsJson(idsJson)
       }
       Prop("appearanceScheme") { view: LancerReviewDiffView, appearanceScheme: String ->
         view.setAppearanceScheme(appearanceScheme)
@@ -63,15 +63,15 @@ class LancerReviewDiffModule : Module() {
         "onToggleComment",
       )
 
-      AsyncFunction("scrollToFile") { view: LancerReviewDiffView, fileId: String, animated: Boolean ->
-        view.scrollToFile(fileId, animated)
+      AsyncFunction("scrollToFile") { view: LancerReviewDiffView, id: String, animated: Boolean ->
+        view.scrollToFile(id, animated)
       }
       AsyncFunction("scrollToTop") { view: LancerReviewDiffView, animated: Boolean ->
         view.scrollToTop(animated)
       }
-      AsyncFunction("setRowsJson") { view: LancerReviewDiffView, rowsJson: String, resetKey: String ->
+      AsyncFunction("setRowsJson") { view: LancerReviewDiffView, rows: String, resetKey: String ->
         view.setContentResetKey(resetKey)
-        view.setRowsJson(rowsJson)
+        view.setRowsJson(rows)
       }
       AsyncFunction("setTokensJson") { view: LancerReviewDiffView, tokensJson: String ->
         view.setTokensJson(tokensJson)

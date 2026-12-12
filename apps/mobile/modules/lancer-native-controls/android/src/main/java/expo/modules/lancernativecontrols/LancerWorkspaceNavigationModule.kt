@@ -79,7 +79,9 @@ class LancerWorkspaceNavigationModule : Module() {
       }
       Prop("rail") { view: LancerWorkspaceNavigationView, value: Boolean -> view.rail = value }
       Prop("dark") { view: LancerWorkspaceNavigationView, value: Boolean -> view.dark = value }
-      Prop("textScale") { view: LancerWorkspaceNavigationView, value: Float -> view.textScale = value }
+      Prop("textScale") { view: LancerWorkspaceNavigationView, value: Float ->
+        view.textScale = value
+      }
       Prop("newEnabled") { view: LancerWorkspaceNavigationView, value: Boolean ->
         view.newEnabled = value
       }

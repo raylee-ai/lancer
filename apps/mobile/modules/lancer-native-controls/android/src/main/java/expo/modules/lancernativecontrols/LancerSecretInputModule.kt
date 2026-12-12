@@ -33,7 +33,9 @@ class LancerSecretInputModule : Module() {
       Prop("inputLabel") { view: LancerSecretInputView, value: String ->
         view.input.contentDescription = value
       }
-      Prop("textColor") { view: LancerSecretInputView, value: Int -> view.input.setTextColor(value) }
+      Prop("textColor") { view: LancerSecretInputView, value: Int ->
+        view.input.setTextColor(value)
+      }
       Prop("placeholderColor") { view: LancerSecretInputView, value: Int ->
         view.input.setHintTextColor(value)
       }
@@ -41,7 +43,9 @@ class LancerSecretInputModule : Module() {
       Prop("fontSize") { view: LancerSecretInputView, value: Float ->
         view.input.setTextSize(TypedValue.COMPLEX_UNIT_DIP, value)
       }
-      Prop("editable") { view: LancerSecretInputView, value: Boolean -> view.input.isEnabled = value }
+      Prop("editable") { view: LancerSecretInputView, value: Boolean ->
+        view.input.isEnabled = value
+      }
       Events("onChangeText", "onSubmit")
     }
   }
@@ -52,7 +56,10 @@ class LancerSecretInputModule : Module() {
  * credential autofill, so password managers offer logins above the keyboard; this view owns the
  * EditText so it can.
  */
-class LancerSecretInputView(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
+class LancerSecretInputView(
+  context: Context,
+  appContext: AppContext
+) : ExpoView(context, appContext) {
   // Yoga sizes this view; the EditText inside is laid out by Android.
   override val shouldUseAndroidLayout = true
 
@@ -91,7 +98,9 @@ class LancerSecretInputView(context: Context, appContext: AppContext) : ExpoView
     input.addTextChangedListener(
       object : TextWatcher {
         override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
         override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+
         override fun afterTextChanged(s: Editable?) {
           if (applyingValue) return
           val value = s?.toString() ?: ""
