@@ -16,22 +16,27 @@ import { runServicePreflight } from "./servicePreflight.ts";
 import { SERVICE_LAUNCHER_PROTOCOL } from "./serviceProtocol.ts";
 
 // regression: #13239 a stale CLI shadowing the updated one kept "updating" to itself
-it.each([1])("blocks legacy launcher protocol %i with exact recovery steps", (launcherProtocol) => {
-  const result = runServicePreflight({
-    databasePath: "/missing/state.sqlite",
-    launcherProtocol,
-    version: "9.8.7",
-  });
+it.each([1, 2])(
+  "blocks legacy launcher protocol %i with exact recovery steps",
+  (launcherProtocol) => {
+    const result = runServicePreflight({
+      databasePath: "/missing/state.sqlite",
+      launcherProtocol,
+      version: "9.8.7",
+    });
 
-  expect(result).toMatchObject({ status: "blocked", version: "9.8.7" });
-  const reason = result.status === "blocked" ? result.reason : "";
-  expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
-  expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
-  expect(reason).toContain("curl -fsSL https://t3.codes/install.sh | LANCER_VERSION=9.8.7 sh");
-  expect(reason).toContain("~/.local/bin/lancer service install");
-  expect(reason).toContain("lancer --version");
-  expect(reason).toContain("which -a lancer");
-});
+    expect(result).toMatchObject({ status: "blocked", version: "9.8.7" });
+    const reason = result.status === "blocked" ? result.reason : "";
+    expect(reason).toMatch(new RegExp(`\\b${launcherProtocol}\\b`));
+    expect(reason).toMatch(new RegExp(`\\b${SERVICE_LAUNCHER_PROTOCOL}\\b`));
+    expect(reason).toContain("raylee-ai/lancer");
+    expect(reason).toContain("LANCER_VERSION=9.8.7 sh scripts/install.sh");
+    expect(reason).not.toContain("t3.codes");
+    expect(reason).toContain("~/.local/bin/lancer service install");
+    expect(reason).toContain("lancer --version");
+    expect(reason).toContain("which -a lancer");
+  },
+);
 
 it.layer(NodeServices.layer)("service preflight database", (it) => {
   it.effect("blocks a database that a newer build migrated", () =>

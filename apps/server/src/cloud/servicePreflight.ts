@@ -28,7 +28,7 @@ export function runServicePreflight(input: {
       // reinstall itself and report success, so name the exact install and the path check.
       reason: [
         `The installed service launcher speaks protocol ${input.launcherProtocol}, but lancer@${version} requires protocol ${SERVICE_LAUNCHER_PROTOCOL}.`,
-        `On the server machine, build or install the matching Lancer Harness CLI version ${version}.`,
+        `On the server machine, build the matching Lancer Harness CLI version ${version} or, if a release archive is available for this platform, run \`LANCER_VERSION=${version} sh scripts/install.sh\` from the root of a \`raylee-ai/lancer\` checkout.`,
         `Check that \`lancer --version\` prints ${version} and that \`which -a lancer\` lists no older lancer (such as an npm or nvm install) first, then run \`~/.local/bin/lancer service install\` (the installer's default path).`,
         "Updating the desktop app does not update this CLI, and `lancer service update` only repairs the service with whichever CLI runs it.",
       ].join(" "),
