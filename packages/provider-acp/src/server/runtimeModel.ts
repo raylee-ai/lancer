@@ -6,10 +6,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as EffectAcpSchema from "effect-acp/compat";
 import * as EffectAcpSchemaV1 from "effect-acp/schema-v1";
-import {
-  deriveToolActivityPresentation,
-  mergeToolActivityData,
-} from "@lancer/shared/toolActivity";
+import { deriveToolActivityPresentation, mergeToolActivityData } from "@lancer/shared/toolActivity";
 import { T3_MCP_TOOL_NAMES } from "@lancer/shared/lancerMcpToolPresentation";
 import type {
   OrchestrationV2ProviderThreadNativeMetadata,
@@ -1149,7 +1146,8 @@ export function extractMcpToolCallIdentity(
     toolCall.data.title,
   ].filter((value): value is string => typeof value === "string");
   for (const candidate of candidates) {
-    const trimmed = candidate.trim();
+    // Pi exposes the same bridge as mcp__lancer__ but reports the wire server as t3-code.
+    const trimmed = candidate.trim().replace(/^mcp__lancer__/i, "mcp__t3-code__");
     const qualified = /^mcp__(.+?)__(.+)$/i.exec(trimmed);
     if (qualified?.[1] && qualified[2] && !/^t3[-_ ]?code$/i.test(qualified[1]))
       return { server: qualified[1], tool: qualified[2] };

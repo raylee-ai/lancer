@@ -1342,6 +1342,7 @@ describe("extractMcpToolCallIdentity", () => {
     for (const title of [
       "t3-code___delegate_task",
       "t3-code-delegate_task",
+      'mcp__t3-code__delegate_task: {"mode":"async"}',
       'mcp__lancer__delegate_task: {"mode":"async"}',
       't3-code__delegate_task: {"mode":"async"}',
       "delegate_task_t3-code",
@@ -1483,7 +1484,11 @@ describe("extractMcpToolCallIdentity", () => {
   });
 
   it("does not brand path-like or unknown-tool titles", () => {
-    for (const title of ["t3-code/README.md", "t3-code_not_a_real_tool"]) {
+    for (const title of [
+      "t3-code/README.md",
+      "t3-code_not_a_real_tool",
+      "mcp__lancer__not_a_real_tool",
+    ]) {
       const toolCall = toolCallFromUpdate({
         sessionUpdate: "tool_call",
         toolCallId: "path-1",
